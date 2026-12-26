@@ -112,3 +112,7 @@ Code shrinking (R8) is switched off on purpose, so the release runs exactly the 
 Google Play requires a way to delete an account from inside the app and on the web. Both are
 on the platform: *Your account → Delete your account*, and the public page
 https://learn.timeliberia.org/account-deletion.
+
+## Class reminders (from version 1.3.0)
+
+`Reminders.java` keeps the person's coming classes (`/api/class-times`) on the phone and sets one alarm at a time with Android's `AlarmManager`, so it works with the app closed, with no internet and after a restart. It asks the platform again when a page opens, when a class is added or cancelled (a `times` message through Firebase) and just before it reminds. From Android 14 the person allows exact alarms once, under **Your account → Class reminders**; without that, Android may show a reminder some minutes late.

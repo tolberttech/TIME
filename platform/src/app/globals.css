@@ -1236,3 +1236,13 @@ html.app .chat-screen > .room-replying { margin-inline: 8px; }
 .happenings a:hover { background: var(--olive-tint); }
 .happenings a > span { display: block; }
 .happening-text { overflow: hidden; display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+
+/* Class reminders: the choices in Your account, and the note that a class starts soon. */
+.reminder-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.reminder-choices legend { margin-bottom: 8px; }
+.reminder-choices label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.reminder-choices label:has(:checked) { border-color: var(--olive); background: var(--olive-soft); }
+.class-soon .soon-icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: rgba(255, 255, 255, .14); }
+.class-soon .soon-close { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; border: 0; background: none; color: #fff; cursor: pointer; }
+.cancel-session { margin-top: 8px; }
+.cancel-session summary { cursor: pointer; color: var(--red); font-size: .88rem; }

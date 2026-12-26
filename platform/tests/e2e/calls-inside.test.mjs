@@ -260,3 +260,25 @@ test("a phone is told of new messages with the app closed, without names or word
   assert.deepEqual(pushes.filter((p) => p.data.type === "chat" || p.data.type === "room"), []);
   for (const p of [ama, ben, leo]) await p.context().close();
 });
+
+test("a phone is told when a class is added or cancelled, so its reminders are right", { skip }, async () => {
+  const ama = await as(ctx, PEOPLE.ama), ben = await as(ctx, PEOPLE.ben);
+  const phone = (page, token, version) => page.request.post(`${URL_BASE}/api/push`, { data: { token }, headers: { "User-Agent": `Android TIMELearningApp/${version}` } });
+  assert.equal((await phone(ama, "amas-phone-13-0123456789", "1.3.0")).status(), 204);
+  assert.equal((await phone(ben, "bens-phone-12-0123456789", "1.2.0")).status(), 204);
+  const leo = await as(ctx, PEOPLE.lecturer, DESK);
+  await leo.goto(`${URL_BASE}/teach/${classId}/sessions`);
+  await leo.fill("#s-title", "Told to phones");
+  await leo.fill("#s-when", new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 16));
+  await leo.fill("#s-url", "https://meet.google.com/abc-defg-hij");
+  pushes.length = 0;
+  await submit(leo, 'button:has-text("Add session")');
+  const told = await pushed("times", "amas-phone-13-0123456789");
+  assert.deepEqual(told.data, { type: "times", id: classId });
+  pushes.length = 0;
+  await leo.click('tr:has-text("Told to phones") summary');
+  await submit(leo, 'tr:has-text("Told to phones") button:has-text("Yes, cancel it")');
+  await pushed("times", "amas-phone-13-0123456789");
+  assert.deepEqual(pushes.filter((p) => p.token.startsWith("bens")), [], "an older app is not sent what it does not know");
+  for (const p of [ama, ben, leo]) await p.context().close();
+});

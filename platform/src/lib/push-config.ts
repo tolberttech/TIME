@@ -18,8 +18,11 @@ export function serviceAccount(text: string | undefined): ServiceAccount | null 
   return file ? all({ projectId: file.project_id, email: file.client_email, key: file.private_key, tokenUrl: file.token_uri }) : null;
 }
 
-// Version 1.1.0 of the app knows only calls; later ones also show new messages.
-export function showsMessages(userAgent: string | null): boolean {
-  const [, major, minor] = /TIMELearningApp\/(\d+)\.(\d+)/.exec(userAgent ?? "") ?? [];
-  return Number(major) > 1 || (Number(major) === 1 && Number(minor) >= 2);
+// Whether this is the TIME app, of this version or newer.
+export function appVersion(userAgent: string | null, major: number, minor: number): boolean {
+  const [, a, b] = /TIMELearningApp\/(\d+)\.(\d+)/.exec(userAgent ?? "") ?? [];
+  return Number(a) > major || (Number(a) === major && Number(b) >= minor);
 }
+// Version 1.1.0 of the app knows only calls; 1.2.0 also shows new messages, and 1.3.0 reminds of classes.
+export const showsMessages = (userAgent: string | null) => appVersion(userAgent, 1, 2);
+export const keepsClassTimes = (userAgent: string | null) => appVersion(userAgent, 1, 3);
