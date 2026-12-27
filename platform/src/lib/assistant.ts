@@ -164,7 +164,27 @@ export function cleanAnswer(text: unknown, max = 1500): string | null {
   return clean.length > max ? `${clean.slice(0, max - 3).trimEnd()}…` : clean;
 }
 
-export type GrandpaResult = { answer: string; raw: string; cost: number } | { reason: "off" | "busy" | "unavailable" };
+// busy: too many questions at once, a short wait helps. account: Grandpa AI refuses TIME's account (its credit
+// or spending limit is used up, or the key no longer works), so waiting does not help.
+export type GrandpaResult = { answer: string; raw: string; cost: number } | { reason: "off" | "busy" | "unavailable" } | { reason: "account"; code: string };
+
+export function refusal(status: number, code: string): "busy" | "account" | "unavailable" {
+  if (status === 429 && /rate|minute|second|too_many|concurren/i.test(code)) return "busy";
+  return [401, 402, 403, 429].includes(status) ? "account" : "unavailable";
+}
+
+// Whether Grandpa AI takes the key, and the credit left when it says so. Asks no question, so it costs nothing.
+export async function grandpaHealth(): Promise<{ state: "off" | "ok" | "failing"; credit?: string }> {
+  const key = process.env.GRANDPA_API_KEY;
+  if (!key) return { state: "off" };
+  try {
+    const res = await fetch(`${process.env.GRANDPA_API_URL || GRANDPA_URL}/models`, { headers: { Authorization: `Bearer ${key}` }, cache: "no-store", signal: AbortSignal.timeout(4000) });
+    const credit = res.headers.get("x-grandpa-credit-remaining")?.slice(0, 20);
+    return { state: res.ok ? "ok" : "failing", ...(credit ? { credit } : {}) };
+  } catch {
+    return { state: "failing" };
+  }
+}
 
 // What a call was charged, in US dollars.
 const costOf = (res: Response) => Number(res.headers.get("x-grandpa-request-cost-usd")) || 0;
@@ -197,17 +217,26 @@ export async function askGrandpa(messages: ChatMessage[], { maxTokens = 400, max
   const key = process.env.GRANDPA_API_KEY;
   if (!key) return { reason: "off" };
   try {
-    const res = await fetch(`${process.env.GRANDPA_API_URL || GRANDPA_URL}/chat/completions`, {
+    const call = () => fetch(`${process.env.GRANDPA_API_URL || GRANDPA_URL}/chat/completions`, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model: "grandpa-ai", messages, max_tokens: maxTokens, temperature: 0.3, grandpa: { persona: "general", language: "english" } }),
       signal: AbortSignal.timeout(seconds * 1000),
     });
-    const data = await res.json().catch(() => null);
+    let res = await call();
+    let data = await res.json().catch(() => null);
+    if (res.status === 429 && refusal(429, String(data?.error?.code ?? "")) === "busy") {
+      // Many people asking in the same minute: one more try after a moment.
+      await new Promise((r) => setTimeout(r, 3000));
+      res = await call();
+      data = await res.json().catch(() => null);
+    }
     if (!res.ok) {
+      const code = String(data?.error?.code ?? res.status).slice(0, 60);
       // The error code (never the key) goes to the server log, to tell "credit used up" from an outage.
       console.error("Grandpa AI:", res.status, data?.error?.code ?? "");
-      return { reason: res.status === 429 ? "busy" : "unavailable" };
+      const reason = refusal(res.status, code);
+      return reason === "account" ? { reason, code } : { reason };
     }
     const answer = cleanAnswer(data?.choices?.[0]?.message?.content, maxChars);
     return answer ? { answer, raw: String(data.choices[0].message.content), cost: costOf(res) } : { reason: "unavailable" };
