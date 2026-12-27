@@ -6,6 +6,7 @@ import { generateKeyPairSync, randomUUID, verify } from "node:crypto";
 import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import { after, before, test } from "node:test";
+import { RoomServiceClient } from "livekit-server-sdk";
 import { ADMIN, as, DESK, PEOPLE, setUpClass, submit, testDb, URL_BASE, useApp } from "./helpers.mjs";
 
 const server = process.env.LIVEKIT_SERVER;
@@ -253,6 +254,12 @@ test("a phone is told of new messages with the app closed, without names or word
   assert.ok((await write(ben, amaId, "To an old app")).ok());
   // Ama's last call was left by closing the page, less than a minute ago: calling again rings all the same.
   assert.equal(await open(), 1);
+  // LiveKit has seen her leave, and it is more than the five seconds in which a second press means the same call.
+  const [{ room }] = await testDb('SELECT room FROM class_call WHERE "endedAt" IS NULL');
+  const rooms = new RoomServiceClient("http://localhost:7880", "devkey", "secret");
+  const gone = async () => (await rooms.listParticipants(room).catch(() => [])).length === 0;
+  for (let i = 0; i < 100 && !(await gone()); i++) await new Promise((r) => { setTimeout(r, 200); });
+  await testDb(`UPDATE class_call SET "startedAt" = least("startedAt", now() at time zone 'utc' - interval '6 seconds') WHERE "endedAt" IS NULL`);
   await ama.goto(`${URL_BASE}/people/${benId}`);
   await ama.click('button:has-text("Voice call")');
   await pushed("call", "bens-new-phone-0123456789");

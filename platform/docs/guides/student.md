@@ -33,7 +33,7 @@ The balance is due **8 weeks after your first payment**. If it is not paid by th
 - **Being in a live class:** when your lecturer starts, tap **Answer**, or **Enter the classroom** on the board. You see the lesson on the **board**, the **class** and the **chat**. Your microphone is off. Tap ✋ to raise your hand, and turn on your microphone when your lecturer calls on you. A class uses mobile data; keep your camera off to save it.
 - **Classes on another service:** some sessions have a **Join** button for Google Meet, Zoom or Teams. You are notified when one is scheduled. If you miss one, look under **Recordings of past classes**.
 - **Practical work** is signed off by your lecturer or study centre facilitator, not by you.
-- **Class discussion** is for questions about the class. Your lecturer and classmates can reply.
+- **Discussion**, a tab at the top of your classroom, is for questions about the class. Your lecturer and classmates can reply.
 
 ### Studying with no connection
 
