@@ -1246,3 +1246,88 @@ html.app .chat-screen > .room-replying { margin-inline: 8px; }
 .class-soon .soon-close { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: -8px; border: 0; background: none; color: #fff; cursor: pointer; }
 .cancel-session { margin-top: 8px; }
 .cancel-session summary { cursor: pointer; color: var(--red); font-size: .88rem; }
+
+/* ---- The classroom ---- */
+/* The front board: a chalkboard in a wooden frame, on the class page. */
+.front-board { border: 9px solid #8a5a2b; border-color: #a06c37 #7c4f24 #6d4520 #94622f; border-radius: 14px; background: linear-gradient(160deg, #2f4a34, #263d2b 55%, #1f3324); display: grid; gap: 18px; }
+.front-board::after { display: none; }
+.board-now { display: grid; gap: 10px; padding-top: 14px; border-top: 2px dashed rgba(255, 255, 255, .28); }
+.board-now p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.board-now strong { font-family: var(--font-display), sans-serif; font-size: 1.12rem; }
+.board-now .row { align-items: center; }
+.board-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: #fff; }
+.live-dot { width: 11px; height: 11px; border-radius: 50%; background: #ff6b5e; animation: live 1.6s infinite; }
+@keyframes live { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+@media (min-width: 860px) { .front-board { grid-template-columns: 1.1fr 1fr; align-items: center; } .front-board .board-now { padding: 4px 0 4px 26px; border-top: 0; border-left: 2px dashed rgba(255, 255, 255, .28); } }
+/* Everyone at their desks. */
+.desks { display: grid; gap: 14px; padding: 18px 12px; border-radius: var(--radius); background: linear-gradient(#f3ead9, #eadcc3); }
+.desk-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 10px; margin: 0; padding: 0; list-style: none; }
+.desk a { display: grid; justify-items: center; width: 84px; color: var(--ink); text-decoration: none; }
+.desk-top { z-index: 1; display: grid; width: 100%; margin-top: -7px; padding: 5px 4px 6px; border-radius: 6px 6px 3px 3px; background: linear-gradient(#b57b42, #9a6431); box-shadow: 0 4px 0 -1px #744820, 0 9px 12px -6px rgba(60, 35, 10, .5); color: #fff; text-align: center; font-size: .8rem; line-height: 1.2; }
+.desk-top strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 1px rgba(50, 25, 0, .5); }
+.desk-top small { font-size: .72rem; }
+.desk .presence-dot, .desk .presence-ago { top: 0; bottom: auto; }
+.desk.front a { width: 116px; }
+.desk.front .desk-top { background: linear-gradient(#4f6d2b, #3b5420); box-shadow: 0 4px 0 -1px #2a3d16, 0 9px 12px -6px rgba(20, 35, 10, .5); }
+.desks > p { text-align: center; }
+.desk a:focus-visible { outline: 3px solid var(--olive-deep); outline-offset: 3px; border-radius: 8px; }
+
+/* A live class: the board in front, the class and the chat. On a phone one at a time, with the faces in a strip. */
+.call-screen.classroom { gap: 8px; padding-inline: 8px; background: linear-gradient(#3b2f22, #241c14); }
+.classroom .class-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: rgba(255, 255, 255, .12); }
+.class-tabs button { min-height: 42px; border: 0; border-radius: 11px; background: none; color: #fff; font: 700 .92rem var(--font-body), sans-serif; cursor: pointer; }
+.class-tabs button[aria-selected="true"] { background: #fff; color: var(--ink); }
+.class-tabs button:focus-visible, .classroom .hand:focus-visible { outline: 3px solid #f1d78f; outline-offset: 1px; }
+.class-board { order: 2; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.class-chat.chat-screen { order: 2; flex: 1; height: auto; min-height: 0; max-width: none; padding: 0 6px 6px; border-radius: 14px; background: #fff; color: var(--ink); }
+.call-screen.classroom .call-people { order: 1; margin: 0; }
+.classroom .call-note, .classroom .call-bar { order: 3; }
+.chalk { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 16px; border: 8px solid; border-color: #a06c37 #7c4f24 #6d4520 #94622f; border-radius: 10px; background: linear-gradient(160deg, #2f4a34, #263d2b 55%, #1f3324); color: #f7f8f1; }
+.chalk h2, .chalk h3 { color: #fff; }
+.chalk > * + * { margin-top: 18px; }
+.chalk-note { white-space: pre-line; overflow-wrap: anywhere; font: 700 1.3rem/1.45 var(--font-display), sans-serif; color: #fdf3c4; }
+.chalk-note + .chalk-lesson { padding-top: 16px; border-top: 2px dashed rgba(255, 255, 255, .28); }
+.chalk-module { font-size: .88rem; color: #d5e0c9; }
+.chalk-lesson { display: grid; gap: 14px; }
+.chalk-lesson .lesson-body { max-width: 74ch; font-size: 1.1rem; }
+.chalk .lesson-body h2 { border-color: rgba(255, 255, 255, .25); }
+.chalk .lesson-body li::marker { color: #cfe0a4; }
+.chalk .muted { color: #d5e0c9; }
+.chalk .video a { color: #fff; }
+.chalk .lesson-doc { color: var(--ink); background: #fff; }
+.chalk .lesson-doc .muted { color: var(--muted); }
+.chalk-empty { display: grid; place-items: center; height: 100%; min-height: 120px; text-align: center; color: #e4ecd9; font-size: 1.08rem; }
+.board-tools { flex: none; display: grid; gap: 6px; }
+.board-row { display: flex; gap: 6px; align-items: center; }
+.board-row select, .board-row textarea { flex: 1; min-width: 0; min-height: 44px; padding: 9px 12px; border: 0; border-radius: 11px; background: #fff; color: var(--ink); font-size: 1rem; resize: none; }
+.classroom .call-people .hand { position: absolute; top: 6px; right: 6px; z-index: 2; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: #ffe08a; font-size: 1.25rem; }
+.classroom .call-people button.hand { cursor: pointer; }
+.call-role { padding: 0 6px; border-radius: 6px; background: #a9c65a; color: #14200f; font-size: .72rem; }
+.hand-btn { font-size: 1.5rem; }
+.hand-btn.up { background: #ffe08a; }
+.classroom.view-people .class-board, .classroom.view-chat .class-board { display: none; }
+@media (max-width: 899px) {
+  .classroom:not(.view-people) .call-people { flex: none; display: flex; overflow-x: auto; overflow-y: hidden; }
+  .classroom:not(.view-people) .call-people li { flex: none; width: 96px; height: 84px; border-radius: 12px; }
+  .classroom:not(.view-people) .call-people li.teacher { width: 124px; }
+  .classroom:not(.view-people) .call-people .face { width: 42px !important; height: 42px !important; font-size: 15px !important; margin-bottom: 18px; }
+  .classroom:not(.view-people) .call-name { left: 3px; bottom: 3px; max-width: calc(100% - 6px); padding: 2px 6px; font-size: .72rem; white-space: nowrap; overflow: hidden; }
+  .classroom:not(.view-people) .call-role { display: none; }
+  .classroom:not(.view-people) .call-people .hand { top: 2px; right: 2px; width: 28px; height: 28px; font-size: .95rem; }
+  .classroom .call-btn { width: 50px; height: 50px; }
+}
+/* On a computer the board stays in front, with the class or the chat beside it. */
+@media (min-width: 900px) {
+  .call-screen.classroom { display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 10px 14px; padding: 14px 18px; }
+  .classroom > header, .classroom > .call-note, .classroom > .call-bar { grid-column: 1 / -1; }
+  .classroom .class-tabs { grid-column: 2; grid-row: 2; grid-template-columns: 1fr 1fr; }
+  .classroom .class-tabs #tab-board { display: none; }
+  .classroom.view-board .class-tabs #tab-people { background: #fff; color: var(--ink); }
+  .classroom .class-board, .classroom.view-people .class-board, .classroom.view-chat .class-board { display: flex; grid-column: 1; grid-row: 2 / 4; }
+  .classroom .call-people { grid-column: 2; grid-row: 3; grid-template-columns: 1fr 1fr; align-content: start; grid-auto-rows: minmax(130px, auto); }
+  .classroom .call-people li.teacher { grid-column: 1 / -1; grid-row: span 1; min-height: 200px; }
+  .classroom.view-chat .call-people { display: none; }
+  .classroom .class-chat { grid-column: 2; grid-row: 3; }
+  .chalk { padding: 28px 34px; }
+}

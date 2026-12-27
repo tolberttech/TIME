@@ -69,6 +69,7 @@ model User {
   approvalsDecided ApprovalRequest[]     @relation("decider")
   enrolments       Enrolment[]
   classStaff       ClassStaff[]
+  liveClasses      ClassCallJoin[]
   signOffs         LessonProgress[]
   marked           Submission[]
   paymentsSent     Payment[]             @relation("paymentSubmitter")
@@ -397,6 +398,7 @@ model Lesson {
   updatedAt   DateTime         @updatedAt
   progress    LessonProgress[]
   files       LessonFile[]
+  onBoards    ClassCall[]
 
   @@index([moduleId, sort])
   @@map("lesson")
@@ -1021,10 +1023,28 @@ model ClassCall {
   startedBy      User?         @relation(fields: [startedById], references: [id], onDelete: SetNull)
   startedAt      DateTime      @default(now())
   endedAt        DateTime?
+  // In a class: what is on the board now, a lesson and a few words from the lecturer.
+  lessonId       String?
+  lesson         Lesson?       @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  note           String        @default("")
+  joins          ClassCallJoin[]
 
   @@index([classId, startedAt])
   @@index([conversationId, startedAt])
   @@map("class_call")
+}
+
+// Who came to a live class, to help the lecturer take attendance.
+model ClassCallJoin {
+  callId   String
+  call     ClassCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime  @default(now())
+
+  @@id([callId, userId])
+  @@index([userId])
+  @@map("class_call_join")
 }
 
 model ClassChatMessage {

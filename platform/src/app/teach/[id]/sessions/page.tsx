@@ -4,6 +4,7 @@ import { KindPill, TeachNav } from "@/components/learning";
 import { Notices } from "@/components/notice";
 import { requireClassStaff } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
+import { livekitKeys } from "@/lib/livekit";
 import { formatDateTime } from "@/lib/format";
 import { meetingService } from "@/lib/video";
 
@@ -14,6 +15,8 @@ export default async function Sessions({ params, searchParams }: { params: Promi
   const { access, cls } = await requireClassStaff(id, "sessions.manage");
   const sessions = await prisma.classSession.findMany({ where: { classId: id }, orderBy: { startsAt: "asc" }, include: { attendance: true } });
   const now = new Date();
+  // Without a meeting link, an online class is held in the classroom here.
+  const inside = Boolean(livekitKeys());
   return (
     <div className="stack lg">
       <div className="stack">
@@ -67,9 +70,9 @@ export default async function Sessions({ params, searchParams }: { params: Promi
           <div className="field"><label htmlFor="s-title">Title</label><input id="s-title" name="title" type="text" required maxLength={120} placeholder="Week 1 live class" /></div>
           <div className="field"><label htmlFor="s-kind">Kind</label><select id="s-kind" name="kind" required><option value="ONLINE">Online (live class)</option><option value="PRACTICAL">Practical (in person)</option></select></div>
           <div className="field"><label htmlFor="s-when">Date and time</label><input id="s-when" name="startsAt" type="datetime-local" required /></div>
-          <div className="field"><label htmlFor="s-url">Meeting link <span className="muted">(needed for online)</span></label><input id="s-url" name="meetingUrl" type="text" inputMode="url" maxLength={500} placeholder="https://meet.google.com/…" aria-describedby="s-url-hint" /></div>
+          <div className="field"><label htmlFor="s-url">Meeting link <span className="muted">{inside ? "(only for an outside service)" : "(needed for online)"}</span></label><input id="s-url" name="meetingUrl" type="text" inputMode="url" maxLength={500} placeholder="https://meet.google.com/…" aria-describedby="s-url-hint" /></div>
         </div>
-        <p className="hint small muted" id="s-url-hint">Create the meeting in Google Meet, Zoom, Microsoft Teams or another service, then paste its link here. Your students are told about the session at once. After the class, paste the link to its recording in the list above for students who missed it.</p>
+        <p className="hint small muted" id="s-url-hint">{inside && <>Leave the link empty to teach in the TIME classroom: at the time, open your class page and tap <strong>Start class</strong>. Large or long classes can use an outside service instead. </>}Create the meeting in Google Meet, Zoom, Microsoft Teams or another service, then paste its link here. Your students are told about the session at once. After the class, paste the link to its recording in the list above for students who missed it.</p>
         <div><button className="btn" type="submit">Add session</button></div>
       </form>
     </div>

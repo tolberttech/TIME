@@ -8,6 +8,9 @@ export const CALL_LABEL: Record<CallKind, string> = { VOICE: "Voice call", VIDEO
 // A call nobody ended stops being shown after this long.
 export const CALL_HOURS = 4;
 
+// What the lecturer writes on the board of a live class.
+export const NOTE_MAX = 600;
+
 // How long a call rings, and how long someone alone in a class or group call is waited with.
 export const RING_SECONDS = 60;
 export const ALONE_MINUTES = 10;

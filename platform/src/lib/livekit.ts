@@ -14,13 +14,26 @@ export function livekitKeys(env: Record<string, string | undefined> = process.en
 
 const service = (k: Keys) => new RoomServiceClient(k.url.replace(/^ws/, "http"), k.key, k.secret, { requestTimeout: 6 });
 
-// Lets one person into one call. LiveKit is given only their id on the platform, not their name.
+// Lets one person into one call. What they may say about themselves is whether their hand is up.
+// LiveKit is given only their id on the platform, not their name.
 export async function callPass(room: string, userId: string): Promise<{ url: string; token: string } | null> {
   const k = livekitKeys();
   if (!k) return null;
   const pass = new AccessToken(k.key, k.secret, { identity: userId, ttl: "5m" });
-  pass.addGrant({ roomJoin: true, room, canPublish: true, canSubscribe: true, canPublishData: false });
+  pass.addGrant({ roomJoin: true, room, canPublish: true, canSubscribe: true, canPublishData: false, canUpdateOwnMetadata: true });
   return { url: k.url, token: await pass.toJwt() };
+}
+
+// Tells everyone in a class that the board has changed. LiveKit carries only the moment; what is on
+// the board is fetched from the platform.
+export async function boardChanged(room: string) {
+  const k = livekitKeys();
+  if (k) await service(k).updateRoomMetadata(room, String(Date.now())).catch(() => {});
+}
+
+export async function lowerHand(room: string, userId: string) {
+  const k = livekitKeys();
+  if (k) await service(k).updateParticipant(room, userId, { attributes: { hand: "" } }).catch(() => {});
 }
 
 // Hangs up for everyone. The call is already marked as ended, so a failure here only delays it.

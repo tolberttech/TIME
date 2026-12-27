@@ -17,6 +17,10 @@ export default async function TakeAttendance({ params, searchParams }: { params:
   if (!session) notFound();
   const enrolments = await prisma.enrolment.findMany({ where: { classId: id, status: "ACTIVE" }, include: { user: true }, orderBy: { user: { name: "asc" } } });
   const marked = new Map(session.attendance.map((a) => [a.enrolmentId, a.status]));
+  // Who came to the live class held here around that time: their "Present" is ready, for the lecturer to check and save.
+  const around = { gte: new Date(session.startsAt.getTime() - 60 * 60 * 1000), lte: new Date(session.startsAt.getTime() + 3 * 60 * 60 * 1000) };
+  const joins = session.kind === "ONLINE" ? await prisma.classCallJoin.findMany({ where: { call: { classId: id, startedAt: around } }, select: { userId: true } }) : [];
+  const came = new Set(joins.map((j) => j.userId));
   return (
     <div className="stack lg" style={{ maxWidth: 760 }}>
       <div className="stack">
@@ -33,12 +37,12 @@ export default async function TakeAttendance({ params, searchParams }: { params:
             <tbody>
               {enrolments.map((e) => (
                 <tr key={e.id}>
-                  <td>{e.user.name}<br /><span className="muted small">{e.user.studentNumber ?? ""}</span></td>
+                  <td>{e.user.name}<br /><span className="muted small">{e.user.studentNumber ?? ""}{came.has(e.userId) ? " · joined the live class" : ""}</span></td>
                   <td>
                     <fieldset className="radio-row" style={{ border: 0, padding: 0, margin: 0 }}>
                       <legend className="skip">Attendance for {e.user.name}</legend>
                       {CHOICES.map(([value, label]) => (
-                        <label key={value}><input type="radio" name={`status-${e.id}`} value={value} defaultChecked={marked.get(e.id) === value} /> {label}</label>
+                        <label key={value}><input type="radio" name={`status-${e.id}`} value={value} defaultChecked={(marked.get(e.id) ?? (came.has(e.userId) ? "PRESENT" : undefined)) === value} /> {label}</label>
                       ))}
                     </fieldset>
                   </td>

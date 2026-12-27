@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BoardNow, Desks, LearnNav } from "@/components/class-front";
 import { Icon } from "@/components/icons";
 import { KindPill, ProgressBar, ProgressRing } from "@/components/learning";
 import { requestAppealAction } from "@/app/assessment-actions";
@@ -46,7 +47,7 @@ export default async function LearnClass({ params, searchParams }: { params: Pro
     <div className="stack lg">
       <div className="stack">
         <p className="small"><Link href="/my-classes">My classes</Link></p>
-        <header className="hero hero-compact">
+        <header className="hero hero-compact front-board">
           <div className="hero-text">
             <p className="hero-date"><Icon name="book" size={16} />{cls.intake.name}</p>
             <h1>{cls.course.title}</h1>
@@ -58,25 +59,12 @@ export default async function LearnClass({ params, searchParams }: { params: Pro
               </p>
             )}
           </div>
+          {chatOpen && <BoardNow classId={classId} staff={false} />}
         </header>
+        {chatOpen && <Desks user={user} classId={classId} />}
+        {chatOpen && <LearnNav classId={classId} />}
         <Notices params={await searchParams} />
       </div>
-
-      <section className="card stack" aria-labelledby="progress-h">
-        <div className="progress-head">
-          <ProgressRing percent={summary.percent} />
-          <div className="stack" style={{ gap: 8, flex: 1, minWidth: 0 }}>
-            <h2 id="progress-h">Your progress</h2>
-            <ProgressBar progress={summary} />
-            {att !== null && <p className="small muted">Attendance: {att}% of sessions</p>}
-          </div>
-        </div>
-        <div className="row">
-          {next && <Link className="btn" href={`/learn/${classId}/${next.id}`}>Continue: {next.title}</Link>}
-          <Link className="btn ghost sm" href={`/discussion/${classId}`}>Class discussion</Link>
-          <SaveForOffline lessons={lessons.length} paths={["/my-classes", `/learn/${classId}`, ...lessons.map((l) => `/learn/${classId}/${l.id}`)]} />
-        </div>
-      </section>
 
       {canEvaluate(cls.status, Boolean(result)) && !enrolment.evaluatedAt && (
         <section className="card stack" aria-labelledby="eval-h" style={{ background: "var(--olive-soft)" }}>
@@ -110,6 +98,39 @@ export default async function LearnClass({ params, searchParams }: { params: Pro
           )}
         </section>
       )}
+
+      <section className="card stack" aria-labelledby="progress-h">
+        <div className="progress-head">
+          <ProgressRing percent={summary.percent} />
+          <div className="stack" style={{ gap: 8, flex: 1, minWidth: 0 }}>
+            <h2 id="progress-h">Your progress</h2>
+            <ProgressBar progress={summary} />
+            {att !== null && <p className="small muted">Attendance: {att}% of sessions</p>}
+          </div>
+        </div>
+        <div className="row">
+          {next && <Link className="btn" href={`/learn/${classId}/${next.id}`}>Continue: {next.title}</Link>}
+          <SaveForOffline lessons={lessons.length} paths={["/my-classes", `/learn/${classId}`, ...lessons.map((l) => `/learn/${classId}/${l.id}`)]} />
+        </div>
+      </section>
+
+      <section className="stack" aria-labelledby="lessons-h">
+        <h2 id="lessons-h">Lessons</h2>
+        {lessons.length === 0 && <p className="card">Your lecturer has not published lessons yet. They will appear here.</p>}
+        {modules.filter((m) => m.lessons.length > 0).map((m) => (
+          <div className="card stack" key={m.id} style={{ gap: 4 }}>
+            <h3>{m.title}</h3>
+            <ul className="lesson-list">
+              {m.lessons.map((l) => (
+                <li key={l.id}>
+                  <Link href={`/learn/${classId}/${l.id}`}>{l.title}</Link>
+                  <span className="row">{l.kind === "PRACTICAL" && <KindPill kind={l.kind} />}{done.has(l.id) && <span className="done">Done</span>}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
 
       {assessments.length > 0 && (
         <section className="stack" aria-labelledby="assess-h">
@@ -180,23 +201,6 @@ export default async function LearnClass({ params, searchParams }: { params: Pro
         </section>
       )}
 
-      <section className="stack" aria-labelledby="lessons-h">
-        <h2 id="lessons-h">Lessons</h2>
-        {lessons.length === 0 && <p className="card">Your lecturer has not published lessons yet. They will appear here.</p>}
-        {modules.filter((m) => m.lessons.length > 0).map((m) => (
-          <div className="card stack" key={m.id} style={{ gap: 4 }}>
-            <h3>{m.title}</h3>
-            <ul className="lesson-list">
-              {m.lessons.map((l) => (
-                <li key={l.id}>
-                  <Link href={`/learn/${classId}/${l.id}`}>{l.title}</Link>
-                  <span className="row">{l.kind === "PRACTICAL" && <KindPill kind={l.kind} />}{done.has(l.id) && <span className="done">Done</span>}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </section>
     </div>
   );
 }

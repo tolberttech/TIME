@@ -119,7 +119,7 @@ export async function prepareForm(user: CurrentUser, { kind, args: a }: TaskAsk)
     case "add_session": {
       const cls = await classField(user, a.class);
       return cls ? done([cls, text("title", "Title", a.title, { max: 120 }), select("kind", "Kind", [{ value: "ONLINE", label: "Online" }, { value: "PRACTICAL", label: "Practical" }], /practical|person|campus/i.test(a.kind ?? "") ? "PRACTICAL" : /online/i.test(a.kind ?? "") ? "ONLINE" : ""),
-        { ...text("startsAt", "Date and time (Liberia)", moment(a.when)), type: "datetime-local" }, text("meetingUrl", "Meeting link (needed for online)", a.link, { max: 500, optional: true })], "The students attending this class are told at once.") : noClass;
+        { ...text("startsAt", "Date and time (Liberia)", moment(a.when)), type: "datetime-local" }, text("meetingUrl", "Meeting link (only for Google Meet, Zoom or Teams)", a.link, { max: 500, optional: true })], "The students attending this class are told at once.") : noClass;
     }
     case "write_lesson": {
       const cls = await classField(user, a.class);

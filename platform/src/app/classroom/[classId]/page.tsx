@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { endCallAction, startCallAction } from "@/app/call-actions";
 import { editChatAction, lockChatAction, pinChatAction, removeChatAction, sendChatAction } from "@/app/classroom-actions";
 import { Avatar } from "@/components/avatar";
+import { LearnNav } from "@/components/class-front";
 import { ChatHead } from "@/components/chat-head";
 import { ChatRoom } from "@/components/class-chat";
 import { Online } from "@/components/online";
@@ -59,6 +60,7 @@ export default async function Classroom({ params }: { params: Promise<{ classId:
           {place.moderate && <RoomLock initial={cls.chatLocked} lock={lockChatAction.bind(null, classId)} />}
           <p className="small muted">{classLabel(cls)}</p>
           <p className="small"><Link href={place.staff ? `/teach/${classId}` : `/learn/${classId}`}>Go to {cls.course.title}</Link></p>
+          {!place.staff && <LearnNav classId={classId} />}
           {place.staff && <TeachNav classId={classId} access={place.staff} />}
           <section className="room-people" aria-labelledby="people-h">
             <h2 id="people-h">In this class <span className="muted">({people})</span></h2>

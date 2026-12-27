@@ -9,6 +9,7 @@ import { classAccess } from "@/lib/class-access";
 import { attachFiles } from "@/lib/lesson-files";
 import { fileIds, FILES_PER_LESSON } from "@/lib/lesson-media";
 import { prisma } from "@/lib/db";
+import { livekitKeys } from "@/lib/livekit";
 import { youtubeId } from "@/lib/video";
 import { formatDateTime } from "@/lib/format";
 import { classMemberIds, notify } from "@/lib/notify";
@@ -193,12 +194,12 @@ export async function createSessionAction(form: FormData) {
   const parsed = sessionSchema.safeParse({ title: value(form, "title"), kind: value(form, "kind"), startsAt: value(form, "startsAt"), meetingUrl: value(form, "meetingUrl") });
   if (!parsed.success) back(returnTo, "error", firstProblem(parsed.error));
   const d = parsed.data;
-  if (d.kind === "ONLINE" && !d.meetingUrl) back(returnTo, "error", "An online session needs its meeting link.");
+  if (d.kind === "ONLINE" && !d.meetingUrl && !livekitKeys()) back(returnTo, "error", "An online session needs its meeting link.");
   const session = await prisma.classSession.create({ data: { classId, title: d.title, kind: d.kind, startsAt: d.startsAt, meetingUrl: d.meetingUrl ?? null, createdById: user.id } });
   await audit({ actor: user, action: "session.created", summary: `${user.name} scheduled "${d.title}" for ${classLabel(cls)}`, entityType: "session", entityId: session.id });
   await notify(await classMemberIds(classId), {
     title: `${d.kind === "ONLINE" ? "Live class" : "Practical session"}: ${d.title}`,
-    body: `${cls.course.title}, ${formatDateTime(d.startsAt)} (Liberia time).${d.meetingUrl ? " The link to join is on your class page." : ""}`,
+    body: `${cls.course.title}, ${formatDateTime(d.startsAt)} (Liberia time).${d.meetingUrl ? " The link to join is on your class page." : d.kind === "ONLINE" ? " It is held in your classroom on TIME Learning." : ""}`,
     href: `/learn/${classId}`,
   });
   await refreshClassTimes(classId);

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { postAnnouncementAction } from "@/app/teaching-actions";
+import { BoardNow, Desks } from "@/components/class-front";
 import { Icon } from "@/components/icons";
 import { JoinLink } from "@/components/join-link";
 import { TeachNav } from "@/components/learning";
@@ -42,7 +43,7 @@ export default async function TeachClass({ params, searchParams }: { params: Pro
     <div className="stack lg">
       <div className="stack">
         <p className="small"><Link href={access === "ADMIN" ? `/admin/classes/${id}` : "/teach"}>{access === "ADMIN" ? "Class administration" : "My classes"}</Link></p>
-        <header className="hero hero-compact">
+        <header className="hero hero-compact front-board">
           <div className="hero-text">
             <p className="hero-date"><Icon name="board" size={16} />{cls.intake.name}</p>
             <h1>{cls.course.title}</h1>
@@ -51,7 +52,9 @@ export default async function TeachClass({ params, searchParams }: { params: Pro
               <Link className="btn light-solid sm" href={`/classroom/${id}`}><Icon name="users" size={16} />Class chat{chatNew > 0 && <span className="count">{chatNew > 99 ? "99+" : chatNew}<span className="skip"> new</span></span>}</Link>
             </p>
           </div>
+          {cls.status !== "ENDED" && <BoardNow classId={id} staff />}
         </header>
+        <Desks user={user} classId={id} />
         <TeachNav classId={id} access={access} />
         <Notices params={await searchParams} />
       </div>
