@@ -19,6 +19,7 @@ import { chatItems, chatPlace, markChatRead } from "@/lib/class-chat";
 import { liveCall } from "@/lib/class-call";
 import { livekitKeys } from "@/lib/livekit";
 import { prisma } from "@/lib/db";
+import { can } from "@/lib/permissions";
 import { photoUrl } from "@/lib/people-rules";
 import { requireUser } from "@/lib/session";
 
@@ -64,6 +65,7 @@ export default async function Classroom({ params }: { params: Promise<{ classId:
           {place.staff && <TeachNav classId={classId} access={place.staff} />}
           <section className="room-people" aria-labelledby="people-h">
             <h2 id="people-h">In this class <span className="muted">({people})</span></h2>
+            {can(user.role, "people.control") && cls.status !== "ENDED" && <p><Link className="btn ghost sm" href={`/admin/classes/${classId}#add`}><Icon name="plus" size={16} />Add people</Link></p>}
             {cls.staff.length > 0 && <>
               <h3>Teaching</h3>
               <ul>{cls.staff.map((s) => <li key={s.userId}><Link className="room-person" href={`/people/${s.userId}`}>{face(s.userId, s.user.name, s.user.photoAt)}<span>{s.user.name} <span className="muted small">· {s.role === "LECTURER" ? "Lecturer" : "Facilitator"}</span></span></Link></li>)}</ul>

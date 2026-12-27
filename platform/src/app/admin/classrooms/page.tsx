@@ -49,6 +49,7 @@ export default async function Classrooms({ searchParams }: { searchParams: Promi
               <li><Link href={`/teach/${c.id}/assessments`}><Icon name="pen" size={18} /><strong>Assessments</strong><span>{c.assessments} set</span></Link></li>
               <li><Link href={`/teach/${c.id}/gradebook`}><Icon name="chart" size={18} /><strong>Gradebook</strong><span>Marks</span></Link></li>
             </ul>
+            {c.status !== "ENDED" && <p><Link className="btn ghost sm" href={`/admin/classes/${c.id}#add`}><Icon name="plus" size={16} />Add people<span className="skip"> to {c.title}, {c.label}</span></Link></p>}
           </li>
         ))}
       </ul>
