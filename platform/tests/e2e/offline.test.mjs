@@ -49,7 +49,10 @@ test("a lesson the student has opened can be read again with no connection", asy
   await ama.goto(`${URL_BASE}/learn/${classId}`);
   await workerReady(ama);
   await ama.goto(`${URL_BASE}/learn/${classId}/l-one`);
-  await ama.waitForFunction(async () => (await (await caches.open("time-pages-v1")).keys()).length > 0);
+  await ama.waitForFunction(async (path) => Boolean(await (await caches.open("time-pages-v1")).match(path)), `/learn/${classId}/l-one`);
+  // If the connection goes while the page is still fetching, Next.js reloads the page by itself, and that
+  // reload would cut off the one below.
+  await ama.waitForLoadState("networkidle");
 
   await ama.context().setOffline(true);
   await ama.goto(`${URL_BASE}/learn/${classId}/l-one`);
