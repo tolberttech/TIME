@@ -1,4 +1,4 @@
-import { alertAccount } from "@/lib/assistant-alert";
+import { reportRefusal } from "@/lib/assistant-alert";
 import { prisma } from "@/lib/db";
 import {
   DATA_URL,
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
     messagesFor(parsed.data, await websiteData<Facts>("assistant.json"), await websiteData<Knowledge>("assistant-knowledge.json")),
   );
   if ("answer" in result) return reply(origin, 200, { answer: result.answer });
-  if ("code" in result) await alertAccount(result.code);
+  await reportRefusal(result);
   // The website says the same kind words for both.
   return reply(origin, 502, { reason: result.reason === "busy" || result.reason === "account" ? "busy" : "unavailable" });
 }
