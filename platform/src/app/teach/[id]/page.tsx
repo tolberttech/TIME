@@ -12,7 +12,7 @@ import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { joinUrl } from "@/lib/join";
 import { attentionReasons, LESSON_GRACE_DAYS } from "@/lib/attention";
-import { classCan } from "@/lib/permissions";
+import { can, classCan } from "@/lib/permissions";
 import { attendancePercent, summarise } from "@/lib/progress";
 
 export const metadata = { title: "Class" };
@@ -55,6 +55,7 @@ export default async function TeachClass({ params, searchParams }: { params: Pro
           {cls.status !== "ENDED" && <BoardNow classId={id} staff />}
         </header>
         <Desks user={user} classId={id} />
+        {can(user.role, "people.control") && cls.status !== "ENDED" && <p><Link className="btn sm" href={`/admin/classes/${id}#add`}><Icon name="plus" size={16} />Add people</Link></p>}
         <TeachNav classId={id} access={access} />
         <Notices params={await searchParams} />
       </div>

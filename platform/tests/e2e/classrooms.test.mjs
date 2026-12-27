@@ -39,6 +39,28 @@ test("an administrator opens every classroom and its materials from one page", a
   await admin.goto(`${URL_BASE}/classroom/${id}`);
   assert.match(await admin.locator("main").innerText(), /who has the notes/);
 
+  // People are added from the list, from the chat and from the classroom itself.
+  const add = `a[href="/admin/classes/${id}#add"]`;
+  assert.equal(await admin.locator(`.room-info ${add}`).count(), 1);
+  await admin.goto(`${URL_BASE}/admin/classrooms`);
+  assert.equal(await admin.locator(add).count(), 1);
+  await admin.goto(`${URL_BASE}/teach/${id}`);
+  await shot(admin, "classroom-add");
+  await admin.click(add);
+  await admin.waitForURL(`**/admin/classes/${id}#add`);
+  await admin.check('.pick-list label:has-text("Rita Registrar") input');
+  await submit(admin, 'button:has-text("Add ticked people")');
+  assert.match(await admin.locator(".notice.ok").innerText(), /Rita Registrar was added/);
+  await admin.goto(`${URL_BASE}/teach/${id}`);
+  assert.match(await admin.locator(".desks").innerText(), /Rita/);
+  // Class staff do not have the button.
+  const leo = await as(ctx, PEOPLE.lecturer);
+  for (const path of [`/teach/${id}`, `/classroom/${id}`]) {
+    await leo.goto(URL_BASE + path);
+    assert.equal(await leo.locator(add).count(), 0);
+  }
+  await leo.context().close();
+
   await admin.goto(`${URL_BASE}/admin/classrooms`);
   await admin.click('a:has-text("Show every class")');
   await admin.waitForURL(/every=1/);

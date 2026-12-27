@@ -17,7 +17,7 @@ You can see everything and step in anywhere. Use that power sparingly: each offi
 
 Open **Classes** and choose the class.
 
-- **Add people:** search anyone with an account, tick them, and choose **Students**, **Lecturers** or **Study centre facilitators**. A student account added as a lecturer or facilitator is given that role. Staff can study too: add them as students and they find the class under **My studies**.
+- **Add people:** also a button inside each classroom, in its class chat (tap the people sign) and under **Classrooms**. Search anyone with an account, tick them, and choose **Students**, **Lecturers** or **Study centre facilitators**. A student account added as a lecturer or facilitator is given that role. Staff can study too: add them as students and they find the class under **My studies**.
 - **Pause:** the student cannot open this class until you choose **Bring back**. They can still sign in and use their other classes.
 - **Remove:** the student leaves the class. If they have paid or done work, the record is kept and you can bring them back.
 - The person is told each time, and it is in the activity log.
