@@ -1359,3 +1359,4 @@ html.app .chat-screen > .room-replying { margin-inline: 8px; }
 .lesson-tools .sign { min-width: 14px; text-align: center; }
 .lesson-tools b.small { font-size: .74rem; }
 .lesson-editor .lesson-paper { max-width: none; padding: 18px 16px; }
+.card.plain-list { padding: 16px; }

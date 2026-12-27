@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createModuleAction, deleteLessonAction, publishDraftsAction, unpublishLessonAction } from "@/app/teaching-actions";
+import { Icon } from "@/components/icons";
 import { KindPill, TeachNav } from "@/components/learning";
 import { Notices } from "@/components/notice";
 import { requireClassStaff } from "@/lib/class-access";
@@ -57,6 +58,7 @@ export default async function Content({ params, searchParams }: { params: Promis
 
       <div className="row">
         {modules.length > 0 && <Link className="btn" href={`/teach/${id}/content/new`}>Write a lesson</Link>}
+        <Link className="btn ghost" href={`/teach/${id}/content/generate`}><Icon name="spark" size={18} />Generate lessons</Link>
       </div>
       <form className="card form" action={createModuleAction}>
         <h2>Add a module</h2>

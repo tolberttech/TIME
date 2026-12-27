@@ -16,6 +16,8 @@
 3. Choose **Publish to students** and students can open it at once: nobody has to approve it first. **Save draft** keeps it hidden until you are ready, and **Publish all draft lessons** on the Lessons page publishes them together. The students attending your class are told about new lessons.
 4. Choose **Edit** to change a lesson at any time, even after it is published. **Take back to draft** hides it from students. Academic leadership or an administrator reads new lessons afterwards; if one is wrong they can hide or delete it, and you are told why.
 
+**Generate lessons:** on the Lessons page, tap **Generate lessons**. Type the topic, choose how many lessons (up to 5), the module, your students' level and the time to study, and tap **Generate**. Grandpa AI writes them, and each is saved as a **draft** that students cannot see. Read every line, because AI can make mistakes, change what you like, then publish. Keep the page open until it finishes: each lesson takes up to a minute.
+
 **Writing a lesson so it reads well on a phone:**
 
 Choose some words or a line, then tap **Heading**, **Small heading**, **Bold**, **Bullets** or **Steps** above the lesson box. Tap again to take it away. **See how it looks** shows the lesson as students will see it. The buttons put these signs in for you; you can also type them:

@@ -1,13 +1,13 @@
 "use server";
 
-import { createHash } from "node:crypto";
 import { mayAddLessonFiles } from "@/lib/lesson-files";
 import { prisma } from "@/lib/db";
 import { isWordy, lessonTaskFor, plainWords, readOrder, severalOrders, usableWords, WORDS_IN } from "@/lib/assistant-orders";
 import { readTasks, type TaskAsk } from "@/lib/assistant-tasks";
-import { alertAccount } from "@/lib/assistant-alert";
+import { takeQuestion } from "@/lib/assistant-share";
+import { reportRefusal } from "@/lib/assistant-alert";
 import { asksWhatWaits, ownQuestion } from "@/lib/assistant-own";
-import { askGrandpa, cleanAnswer, STAFF_LIMITS, STAFF_PREFIX } from "@/lib/assistant";
+import { askGrandpa, cleanAnswer } from "@/lib/assistant";
 import { formatDateTime } from "@/lib/format";
 import { teachingAgenda } from "@/lib/home";
 import { isOffice, isStaff, isTeaching } from "@/lib/message-rules";
@@ -18,7 +18,6 @@ import { STAFF_ANSWER_MAX, staffAskSchema, staffMessages, wordsFor } from "@/lib
 
 export type AssistantReply = { answer: string; tasks?: TaskAsk[] } | { reason: "off" | "limit" | "busy" | "account" | "unavailable" | "invalid" | "signed-out" };
 
-const MINUTE = 60_000;
 const NOW = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Monrovia" });
 
 // What is waiting for this person: class names and counts only. Students' names, phone numbers,
@@ -100,17 +99,7 @@ export async function askStaffAssistant(input: unknown): Promise<AssistantReply>
   if (own === "classes") return { answer: await classesTaught(user) };
   if (!process.env.GRANDPA_API_KEY) return { reason: "off" };
 
-  // Counted by account (as a one-way code), separately from the public website's share.
-  const visitor = `${STAFF_PREFIX}${createHash("sha256").update(`${process.env.BETTER_AUTH_SECRET ?? ""}:staff:${user.id}`).digest("hex").slice(0, 32)}`;
-  const now = Date.now();
-  const [recent, today] = await Promise.all([
-    prisma.assistantQuestion.count({ where: { visitor, createdAt: { gte: new Date(now - 10 * MINUTE) } } }),
-    prisma.assistantQuestion.count({ where: { visitor, createdAt: { gte: new Date(now - 1440 * MINUTE) } } }),
-  ]);
-  if (recent >= STAFF_LIMITS.perTenMinutes || today >= STAFF_LIMITS.perDay) return { reason: "limit" };
-  await prisma.assistantQuestion.create({ data: { visitor } });
-  // Old rows are only needed for the limits above.
-  await prisma.assistantQuestion.deleteMany({ where: { createdAt: { lt: new Date(now - 2 * 1440 * MINUTE) } } });
+  if (!(await takeQuestion(user.id))) return { reason: "limit" };
 
   const attached = mayAddLessonFiles(user.role) ? parsed.data.attached ?? [] : [];
   const asked = parsed.data.question;
@@ -122,7 +111,7 @@ export async function askStaffAssistant(input: unknown): Promise<AssistantReply>
     if (isWordy(order.kind) && !order.args[WORDS_IN[order.kind]] && !(order.kind === "create_assessment" && order.args.type === "quiz") && !(attached.length && !order.args.title)) {
       const lesson = order.kind === "write_lesson";
       const written = await askGrandpa(wordsFor(order.kind, asked, user.role), { maxTokens: lesson ? 1400 : 500, maxChars: 3000, seconds: STAFF_SECONDS });
-      if ("code" in written) await alertAccount(written.code);
+      if ("reason" in written) await reportRefusal(written);
       const words = "raw" in written ? usableWords(lesson ? written.raw : written.answer) : null;
       const text = words ?? plainWords(order.kind, asked);
       if (text) order.args[WORDS_IN[order.kind]] = text;
@@ -141,7 +130,7 @@ export async function askStaffAssistant(input: unknown): Promise<AssistantReply>
   if (read.tasks.length) return { answer: cleanAnswer(read.text, 600) ?? READY, tasks: read.tasks };
   if (order) return { answer: READY, tasks: [order] };
   if ("reason" in reply) {
-    if ("code" in reply) await alertAccount(reply.code);
+    await reportRefusal(reply);
     // The first two lines are the date and who is signed in.
     if (asksWhatWaits(asked)) return { answer: `Here is what the platform shows for you now:\n${summary.split("\n").slice(2).map((l) => `• ${l}`).join("\n")}` };
     return { reason: reply.reason };
