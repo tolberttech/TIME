@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { classLabel } from "@/lib/academics";
 import { prisma } from "@/lib/db";
+import { syncGroups } from "@/lib/groups";
 import { isBlockedBetween } from "@/lib/people";
 import { photoUrl } from "@/lib/people-rules";
 import { alertPhones } from "@/lib/push";
@@ -136,8 +137,8 @@ export async function directConversation(a: string, b: string): Promise<string> 
   }
 }
 
-export async function groupConversation(title: string, memberIds: string[]): Promise<string> {
-  return (await prisma.conversation.create({ data: { title, members: { create: [...new Set(memberIds)].map((userId) => ({ userId })) } }, select: { id: true } })).id;
+export async function groupConversation(title: string, memberIds: string[], managed = false, locked = false): Promise<string> {
+  return (await prisma.conversation.create({ data: { title, managed, locked, members: { create: [...new Set(memberIds)].map((userId) => ({ userId })) } }, select: { id: true } })).id;
 }
 
 // Adds a message and counts it as unread for everyone else in the conversation.
@@ -152,9 +153,10 @@ export async function postMessage(conversationId: string, authorId: string, body
 }
 
 // Tells the phones of the others in a conversation, once the sender has their answer.
-function alertChat(id: string, authorId: string) {
+// In an official group, which can be very large, a phone is told once, until its owner has opened the chat.
+function alertChat(id: string, authorId: string, once: boolean) {
   after(async () => {
-    const others = await prisma.conversationMember.findMany({ where: { conversationId: id, userId: { not: authorId } }, select: { userId: true } });
+    const others = await prisma.conversationMember.findMany({ where: { conversationId: id, userId: { not: authorId }, ...(once ? { unread: 1 } : {}) }, select: { userId: true } });
     await alertPhones(others.map(({ userId }) => ({ userId, type: "chat", id })));
   });
 }
@@ -178,9 +180,14 @@ export async function sendChat(user: CurrentUser, to: { conversationId?: string;
 
   let conversationId = to.conversationId;
   let other: string | undefined;
+  let official = false;
   if (conversationId) {
-    const c = await prisma.conversation.findFirst({ where: { id: conversationId, members: { some: { userId: user.id } } }, select: { directKey: true, members: { select: { userId: true } } } });
+    // In a group people belong to by role, everyone new is in it before the message is counted.
+    if (await prisma.conversation.count({ where: { id: conversationId, autoRole: { not: null } } })) await syncGroups();
+    const c = await prisma.conversation.findFirst({ where: { id: conversationId, members: { some: { userId: user.id } } }, select: { directKey: true, managed: true, locked: true, members: { select: { userId: true } } } });
     if (!c) return refused(404, "That conversation is not yours.");
+    if (c.locked && !isStaff(user.role)) return refused(403, "Only staff can write here just now.");
+    official = c.managed;
     if (c.directKey) other = c.members.find((m) => m.userId !== user.id)?.userId;
   } else {
     other = to.toUserId;
@@ -195,7 +202,7 @@ export async function sendChat(user: CurrentUser, to: { conversationId?: string;
   conversationId ??= await directConversation(user.id, other!);
   try {
     await postMessage(conversationId, user.id, body, id, fileId);
-    if (alert) alertChat(conversationId, user.id);
+    if (alert) alertChat(conversationId, user.id, official);
   } catch (error) {
     if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
   }

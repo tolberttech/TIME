@@ -963,6 +963,13 @@ model Conversation {
   title     String?
   // For a conversation between exactly two people: their two ids in order, so they always share one.
   directKey String?               @unique
+  // An official group: made by an administrator, who decides who is in it.
+  managed   Boolean               @default(false)
+  // Everyone with this role (and every administrator) belongs by themselves, except those left out.
+  autoRole  Role?                 @unique
+  leftOut   String[]              @default([])
+  // Only staff can write.
+  locked    Boolean               @default(false)
   createdAt DateTime              @default(now())
   // When the latest message was sent, for ordering the inbox.
   lastAt    DateTime              @default(now())
@@ -980,6 +987,8 @@ model ConversationMember {
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   // Messages from others this person has not opened yet.
   unread         Int          @default(0)
+  // Here because of their role, not added by hand.
+  auto           Boolean      @default(false)
 
   @@id([conversationId, userId])
   @@index([userId, unread])
@@ -998,6 +1007,8 @@ model ConversationMessage {
   editedAt       DateTime?
   fileId         String?
   file           ChatFile?    @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  // Removed from an official group by an administrator. Kept for the record but no longer shown.
+  hiddenAt       DateTime?
 
   @@index([conversationId, createdAt])
   @@index([fileId])

@@ -62,11 +62,13 @@ export async function endCallAction(classId: string, callId: string): Promise<Re
 
 async function callChat(user: CurrentUser, conversationId: string, kind: unknown): Promise<Result> {
   if (!isCallKind(kind)) return { error: "Choose a voice call or a video call." };
-  const mine = await prisma.conversation.findFirst({ where: { id: conversationId, members: { some: { userId: user.id } } }, select: { title: true, members: { select: { userId: true } } } });
+  const mine = await prisma.conversation.findFirst({ where: { id: conversationId, members: { some: { userId: user.id } } }, select: { title: true, managed: true, members: { select: { userId: true } } } });
   if (!mine) return { error: "That conversation is not yours." };
   await clearEmptyCall({ conversationId }, user.id);
   const going = await liveCall({ conversationId });
   if (going) return { call: going };
+  // An official group can hold everyone at TIME: a student cannot ring them all.
+  if (mine.managed && user.role === "STUDENT") return { error: "Only staff can call this group." };
   // The same rules as writing: not to someone who blocked you, and not too many in an hour.
   const sent = await sendChat(user, { conversationId }, `Started a ${CALL_LABEL[kind].toLowerCase()}. Tap Join at the top of this chat.`, undefined, undefined, false);
   if (!sent.ok) return { error: sent.error };

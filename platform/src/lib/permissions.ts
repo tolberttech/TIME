@@ -27,6 +27,8 @@ export const CAPABILITIES = {
   "users.manage": ["ADMIN"],
   // Put anyone in any class, pause or remove them, and delete accounts
   "people.control": ["ADMIN"],
+  // Make official group chats and decide who is in them
+  "groups.manage": ["ADMIN"],
   // See every approval request and its outcome, whatever its type
   "approvals.viewAll": ["ADMIN", "LEADERSHIP"],
   // Create intakes, study centres and classes; assign class staff

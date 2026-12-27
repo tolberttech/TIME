@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { editMessageAction, replyAction } from "@/app/message-actions";
+import { removeGroupMessageAction } from "@/app/group-actions";
 import { Avatar } from "@/components/avatar";
 import { Attachment } from "@/components/attachment";
 import { Icon } from "@/components/icons";
@@ -12,12 +13,12 @@ import type { ChatFileRef } from "@/lib/chat-media";
 import { clock, dayLabel } from "@/lib/chat-format";
 import { discard, flush, newId, OUTBOX_EVENT, queue, retry, SENT_EVENT, TRIED_EVENT, waiting, type Waiting } from "@/lib/outbox";
 
-export type ChatMessage = { id: string; mine: boolean; authorId: string | null; author: string; photo: string | null; body: string; edited: boolean; canEdit: boolean; file: ChatFileRef | null; day: string; time: string };
+export type ChatMessage = { id: string; mine: boolean; authorId: string | null; author: string; photo: string | null; body: string; removed?: boolean; edited: boolean; canEdit: boolean; file: ChatFileRef | null; day: string; time: string };
 
 // An open chat: the messages, like a phone's messaging app, and the box to write in. A message
 // shows the moment it is sent; with no connection it waits and goes when the connection is back.
-export function Chat({ userId, conversationId, toUserId, group, blocked, messages, max }: {
-  userId: string; conversationId?: string; toUserId?: string; group: boolean; blocked: boolean; messages: ChatMessage[]; max: number;
+export function Chat({ userId, conversationId, toUserId, group, blocked, closed = false, mayRemove = false, messages, max }: {
+  userId: string; conversationId?: string; toUserId?: string; group: boolean; blocked: boolean; closed?: boolean; mayRemove?: boolean; messages: ChatMessage[]; max: number;
 }) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
@@ -87,6 +88,13 @@ export function Chat({ userId, conversationId, toUserId, group, blocked, message
     field.current?.focus();
   }
 
+  async function remove(m: ChatMessage) {
+    if (!confirm(`Remove this message by ${m.mine ? "you" : m.author} for everyone?`)) return;
+    const result = await removeGroupMessageAction(m.id).catch(() => ({ error: "The message was not removed. Check your connection and try again." }));
+    if ("error" in result) setProblem(result.error);
+    router.refresh();
+  }
+
   function send(e: React.FormEvent) {
     e.preventDefault();
     const body = text.trim();
@@ -122,8 +130,9 @@ export function Chat({ userId, conversationId, toUserId, group, blocked, message
                 {!m.mine && <span className="msg-face">{lastOfRun && <Avatar name={m.author} photo={m.photo} size={28} />}</span>}
                 <article id={i === messages.length - 1 ? "latest" : undefined} className={`bubble ${m.mine ? "mine" : ""}`}>
                   {!m.mine && group && firstOfRun && <p className="bubble-who">{m.author}</p>}
-                  {m.file ? <Attachment file={m.file} /> : <p className="bubble-text">{m.body}</p>}
+                  {m.file ? <Attachment file={m.file} /> : <p className={`bubble-text ${m.removed ? "muted" : ""}`}>{m.removed ? <em>{m.body}</em> : m.body}</p>}
                   <p className="bubble-time">
+                    {mayRemove && !m.removed && <button type="button" onClick={() => void remove(m)}>Remove</button>}
                     {m.canEdit && <button type="button" onClick={() => { setEditing({ id: m.id, body: m.body, before: editing ? editing.before : text }); setText(m.body); setProblem(null); field.current?.focus(); }}>Edit</button>}
                     {m.edited && "Edited · "}{m.time}
                   </p>
@@ -155,7 +164,7 @@ export function Chat({ userId, conversationId, toUserId, group, blocked, message
           );
         })}
       </div>
-      {blocked ? <p className="notice info" role="status">You cannot write in this conversation any more because one of you blocked the other.</p> : (
+      {blocked ? <p className="notice info" role="status">You cannot write in this conversation any more because one of you blocked the other.</p> : closed ? <p className="notice info" role="status">Only staff can write in this group just now.</p> : (
         <>
         {editing && (
           <div className="room-replying">

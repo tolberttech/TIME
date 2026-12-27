@@ -10,6 +10,7 @@ import { STUDENT_RECIPIENT_MAX } from "@/lib/people-rules";
 import { GROUP_MAX, MESSAGE_MAX, SEPARATE_MAX, STUDENT_PER_HOUR, isStaff } from "@/lib/message-rules";
 import type { ChatResult } from "@/lib/chat-items";
 import { editInConversation } from "@/lib/message-edit";
+import { can } from "@/lib/permissions";
 import { directConversation, groupConversation, postMessage, postToEach, resolveRecipients, sendChat } from "@/lib/messages";
 import { getCurrentUser, requireUser } from "@/lib/session";
 
@@ -59,7 +60,7 @@ export async function sendMessageAction(form: FormData) {
     if (recipients.length + 1 > GROUP_MAX) back("/messages/new", "error", `A group conversation can have up to ${GROUP_MAX} people. Choose "Separate messages" to reach more.`, keep);
     const title = z.string().trim().max(80).safeParse(form.get("title") ?? "");
     const name = title.success && title.data ? title.data : `Group started by ${user.name}`;
-    const id = await groupConversation(name, [user.id, ...recipients]);
+    const id = await groupConversation(name, [user.id, ...recipients], can(user.role, "groups.manage"));
     await postMessage(id, user.id, body.data);
     await audit({ actor: user, action: "messages.group_started", summary: `${user.name} started a group conversation "${name}" with ${recipients.length} people`, entityType: "conversation", entityId: id });
     revalidatePath("/", "layout");

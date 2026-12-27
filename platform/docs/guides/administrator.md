@@ -22,6 +22,16 @@ Open **Classes** and choose the class.
 - **Remove:** the student leaves the class. If they have paid or done work, the record is kept and you can bring them back.
 - The person is told each time, and it is in the activity log.
 
+## Group chats
+
+Open **Messages** and tap **Group chats**.
+
+- **TIME Students** and **TIME Lecturers** are always there. Every student, or every lecturer, joins automatically, and so does every administrator. Someone new is added without you doing anything.
+- **New group:** give it a name, choose anybody by name, or a whole class or group of staff, and tap **Create group**. Each person gets a notification.
+- **Manage** adds or removes people, changes the name, lets **only staff write**, or deletes a group you made. People you add can read the earlier messages. Someone you remove from TIME Students or TIME Lecturers stays out until you add them again.
+- **Remove** under a message takes it away for everyone. Its words stay in the activity log.
+- Students cannot call an official group; staff can.
+
 ## What even an administrator cannot do
 
 - Suspend, delete or change the role of **your own** account, or of the last administrator, so TIME is never locked out.

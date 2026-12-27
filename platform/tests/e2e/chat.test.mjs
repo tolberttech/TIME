@@ -26,7 +26,7 @@ test("a student finds a person in the list and chats with them", async () => {
   await ama.click('.people-list a:has-text("Ben Dolo")');
   await ama.waitForURL(/\/messages\/with\//);
   assert.equal(await ama.locator(".app-tabs").isVisible(), false, "an open chat fills the screen");
-  assert.equal((await testDb("SELECT count(*)::int AS n FROM conversation"))[0].n, 0, "nothing is made until a message is sent");
+  assert.equal((await testDb("SELECT count(*)::int AS n FROM conversation WHERE NOT managed"))[0].n, 0, "nothing is made until a message is sent");
   await ama.fill("#reply", "Hi Ben, are you coming on Saturday?");
   await ama.click(".composer .send");
   await ama.waitForURL(/\/messages\/(?!with)[^/]+#latest$/);

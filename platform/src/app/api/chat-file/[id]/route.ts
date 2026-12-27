@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 // Only someone who can read a message carrying the file may open it. A removed message's file is
 // no longer handed out.
 async function maySee(user: CurrentUser, fileId: string): Promise<boolean> {
-  if (await prisma.conversationMessage.findFirst({ where: { fileId, conversation: { members: { some: { userId: user.id } } } }, select: { id: true } })) return true;
+  if (await prisma.conversationMessage.findFirst({ where: { fileId, hiddenAt: null, conversation: { members: { some: { userId: user.id } } } }, select: { id: true } })) return true;
   if (await prisma.communityMessage.findFirst({ where: { fileId, hiddenAt: null }, select: { id: true } })) return true;
   const inClass = await prisma.classChatMessage.findFirst({ where: { fileId, hiddenAt: null }, select: { classId: true } });
   return Boolean(inClass && (await chatPlace(user, inClass.classId)));

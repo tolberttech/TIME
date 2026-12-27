@@ -1334,3 +1334,6 @@ html.app .chat-screen > .room-replying { margin-inline: 8px; }
 .call-screen header .call-notes { font-size: .82rem; color: #f1d78f; }
 .board-check { min-height: 32px; font-size: .92rem; color: #fff; cursor: pointer; }
 .board-check input { width: 20px; height: 20px; accent-color: #a9c65a; }
+
+/* Lists of rows without bullets, as on the group chats' pages */
+.plain-list { margin: 0; padding: 0; list-style: none; }

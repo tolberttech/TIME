@@ -25,7 +25,7 @@ export const STAFF_ANSWER_MAX = 2500;
 export const PLATFORM_GUIDE = `How TIME Learning works (menu names are in quotes):
 
 Everyone
-- "Messages": private conversations. "New message" lets you pick people by name, or (staff) a whole class or a group of staff. "Separate messages" sends each person a private copy and replies come back privately; "One group conversation" lets everyone see every reply (up to 60 people). New messages appear in an open conversation without reloading.
+- "Messages": private conversations. "New message" lets you pick people by name, or (staff) a whole class or a group of staff. "Separate messages" sends each person a private copy and replies come back privately; "One group conversation" lets everyone see every reply (up to 60 people). "TIME Students" and "TIME Lecturers" are group chats that every student, or lecturer, is in automatically. An administrator makes other groups and adds or removes anybody under "Messages", "Group chats".
 - "Notifications": alerts about approvals, payments, results, discussion replies and help requests.
 - "Help": ask the TIME office. Fees questions go to Finance; everything else to the Registrar. Staff answer them under Administration, "Help desk".
 - "Your account" (click your name at the top): change password or phone number.
