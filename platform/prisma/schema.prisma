@@ -70,6 +70,7 @@ model User {
   enrolments       Enrolment[]
   classStaff       ClassStaff[]
   liveClasses      ClassCallJoin[]
+  classWords       ClassCallWord[]
   signOffs         LessonProgress[]
   marked           Submission[]
   paymentsSent     Payment[]             @relation("paymentSubmitter")
@@ -1028,10 +1029,45 @@ model ClassCall {
   lesson         Lesson?       @relation(fields: [lessonId], references: [id], onDelete: SetNull)
   note           String        @default("")
   joins          ClassCallJoin[]
+  // Key points, written by Grandpa AI for the class chat when the class is over. Staff can switch it off.
+  notes          Boolean       @default(true)
+  notesTries     Int           @default(0)
+  notesTriedAt   DateTime?
+  notesDoneAt    DateTime?
+  // What Grandpa AI charged for this class, in US dollars.
+  notesCost      Float         @default(0)
+  words          ClassCallWord[]
 
   @@index([classId, startedAt])
   @@index([conversationId, startedAt])
   @@map("class_call")
+}
+
+enum ClassWordKind {
+  SAID
+  WROTE
+  LESSON
+}
+
+// What was said in a live class (as text, never the sound) and put on the board. Kept only until the
+// key points are in the class chat, and for two days at most.
+model ClassCallWord {
+  id        String        @id
+  callId    String
+  call      ClassCall     @relation(fields: [callId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      ClassWordKind
+  // Empty while a piece of speech is being turned into text.
+  text      String?
+  seconds   Int           @default(0)
+  at        DateTime      @default(now())
+  createdAt DateTime      @default(now())
+
+  @@index([callId, at])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("class_call_word")
 }
 
 // Who came to a live class, to help the lecturer take attendance.

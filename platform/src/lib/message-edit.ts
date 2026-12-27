@@ -21,7 +21,7 @@ function check(userId: string, msg: Found, body: unknown, max: number): { text: 
 
 export async function editInClass(userId: string, classId: string, messageId: string, body: unknown): Promise<ChatResult> {
   const msg = await prisma.classChatMessage.findFirst({ where: { id: String(messageId), classId, hiddenAt: null } });
-  const ok = check(userId, msg, body, CHAT_MAX);
+  const ok = check(userId, msg, body, Math.max(CHAT_MAX, msg?.body.length ?? 0));
   if ("error" in ok) return ok;
   if (ok.text !== msg!.body) await prisma.classChatMessage.update({ where: { id: msg!.id }, data: { body: ok.text, editedAt: new Date() } });
   return { ok: true };

@@ -6,6 +6,7 @@ import { ClassBoard } from "@/components/class-board";
 import { ChatRoom } from "@/components/class-chat";
 import { chatItems, chatPlace } from "@/lib/class-chat";
 import { openCall } from "@/lib/class-call";
+import { notesPossible } from "@/lib/class-notes";
 import { prisma } from "@/lib/db";
 import { livekitKeys } from "@/lib/livekit";
 import { requireUser, type CurrentUser } from "@/lib/session";
@@ -17,14 +18,16 @@ async function classroom(user: CurrentUser, callId: string, classId: string) {
   const place = await chatPlace(user, classId);
   const [cls, call, messages] = await Promise.all([
     prisma.courseClass.findUniqueOrThrow({ where: { id: classId }, select: { chatLocked: true, courseId: true } }),
-    prisma.classCall.findUniqueOrThrow({ where: { id: callId }, select: { lessonId: true, note: true } }),
+    prisma.classCall.findUniqueOrThrow({ where: { id: callId }, select: { lessonId: true, note: true, notes: true } }),
     chatItems(classId, user.id),
   ]);
   const staff = Boolean(place?.staff), moderate = Boolean(place?.moderate);
   const modules = staff ? await prisma.module.findMany({ where: { courseId: cls.courseId, lessons: { some: { status: "PUBLISHED" } } }, orderBy: { sort: "asc" }, select: { title: true, lessons: { where: { status: "PUBLISHED" }, orderBy: { sort: "asc" }, select: { id: true, title: true } } } }) : [];
+  const keyPoints = notesPossible() ? call.notes : null;
   return {
+    keyPoints,
     board: <ClassBoard callId={callId} staff={staff} />,
-    tools: staff ? <BoardTools callId={callId} lessons={modules.map((m) => ({ module: m.title, lessons: m.lessons }))} lessonId={call.lessonId} note={call.note} /> : null,
+    tools: staff ? <BoardTools callId={callId} lessons={modules.map((m) => ({ module: m.title, lessons: m.lessons }))} lessonId={call.lessonId} note={call.note} keyPoints={keyPoints} /> : null,
     chat: (
       <ChatRoom
         feed={`/api/classroom/${classId}`} me={user.id} staff={staff} moderate={moderate}

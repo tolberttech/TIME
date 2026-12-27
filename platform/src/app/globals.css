@@ -1331,3 +1331,6 @@ html.app .chat-screen > .room-replying { margin-inline: 8px; }
   .classroom .class-chat { grid-column: 2; grid-row: 3; }
   .chalk { padding: 28px 34px; }
 }
+.call-screen header .call-notes { font-size: .82rem; color: #f1d78f; }
+.board-check { min-height: 32px; font-size: .92rem; color: #fff; cursor: pointer; }
+.board-check input { width: 20px; height: 20px; accent-color: #a9c65a; }

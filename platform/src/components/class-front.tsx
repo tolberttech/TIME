@@ -1,6 +1,7 @@
 // The front of the classroom, on the class page of students and of staff: the board, which says what is
 // happening now, and everyone in the class at their desks.
 import Link from "next/link";
+import { after } from "next/server";
 import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icons";
 import { NavLink } from "@/components/nav-link";
@@ -8,6 +9,7 @@ import { Online } from "@/components/online";
 import { StartClass } from "@/components/start-class";
 import { SubNav } from "@/components/sub-nav";
 import { liveCall } from "@/lib/class-call";
+import { tidyNotes } from "@/lib/class-notes";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { livekitKeys } from "@/lib/livekit";
@@ -22,6 +24,7 @@ const DESKS = 18;
 // What is on now, or when the class next meets. Shown on the board.
 export async function BoardNow({ classId, staff }: { classId: string; staff: boolean }) {
   const inside = Boolean(livekitKeys());
+  after(() => tidyNotes(classId));
   const [call, next] = await Promise.all([
     liveCall({ classId }),
     prisma.classSession.findFirst({ where: { classId, startsAt: { gte: new Date(Date.now() - 2 * 60 * 60 * 1000) } }, orderBy: { startsAt: "asc" } }),

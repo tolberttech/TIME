@@ -3,12 +3,12 @@
 // Under the board, for the class staff: choose the lesson everyone sees, or write a few words.
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { showLessonAction, writeBoardAction } from "@/app/live-class-actions";
+import { keyPointsAction, showLessonAction, writeBoardAction } from "@/app/live-class-actions";
 import { NOTE_MAX } from "@/lib/call-rules";
 
 export type BoardLessons = { module: string; lessons: { id: string; title: string }[] }[];
 
-export function BoardTools({ callId, lessons, lessonId, note }: { callId: string; lessons: BoardLessons; lessonId: string | null; note: string }) {
+export function BoardTools({ callId, lessons, lessonId, note, keyPoints }: { callId: string; lessons: BoardLessons; lessonId: string | null; note: string; keyPoints: boolean | null }) {
   const router = useRouter();
   const [text, setText] = useState(note);
   const [problem, setProblem] = useState<string | null>(null);
@@ -35,6 +35,9 @@ export function BoardTools({ callId, lessons, lessonId, note }: { callId: string
         <button type="submit" className="btn light-solid sm" disabled={busy || text.trim() === note}>Write</button>
         {note && <button type="button" className="btn light sm" disabled={busy} onClick={() => { setText(""); run(() => writeBoardAction(callId, "")); }}>Wipe</button>}
       </form>
+      {keyPoints !== null && (
+        <label className="board-row board-check"><input type="checkbox" checked={keyPoints} disabled={busy} onChange={(e) => { const on = e.target.checked; run(() => keyPointsAction(callId, on)); }} /> Send key points to the class chat after class</label>
+      )}
       {problem && <p className="notice error" role="alert">{problem}</p>}
     </div>
   );
