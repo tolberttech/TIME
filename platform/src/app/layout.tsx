@@ -31,6 +31,8 @@ import { getCurrentUser } from "@/lib/session";
 
 const body = localFont({ src: "../fonts/dm-sans-latin.woff2", weight: "400 700", variable: "--font-body", display: "swap" });
 const display = localFont({ src: "../fonts/manrope-latin.woff2", weight: "500 800", variable: "--font-display", display: "swap" });
+// For reading lessons: wide, open letters made for easy reading. Loaded only on pages that show one.
+const reading = localFont({ src: "../fonts/lexend-latin.woff2", weight: "300 700", variable: "--font-reading", display: "swap", preload: false });
 // Used only for the holder's name on certificates, so it is not preloaded on every page.
 const blackletter = localFont({ src: "../fonts/unifrakturcook-latin-700.woff2", weight: "700", variable: "--font-blackletter", display: "swap", preload: false });
 
@@ -91,7 +93,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const rest = menu && tabs ? menu.filter((m) => !tabs.some((t) => t.href === m.href)) : [];
 
   return (
-    <html lang="en" className={`${body.variable} ${display.variable} ${blackletter.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${body.variable} ${display.variable} ${blackletter.variable} ${reading.variable}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: APP_MODE }} /></head>
       <body>
         <a className="skip" href="#main">Skip to content</a>

@@ -8,7 +8,7 @@ import { can, ROLE_LABEL, type Role } from "@/lib/permissions";
 import { contactOf } from "@/lib/phone";
 import type { CurrentUser } from "@/lib/session";
 
-export type Field = { name: string; label: string; type: "text" | "textarea" | "select" | "date" | "datetime-local" | "number"; value: string; options?: Option[]; optional?: boolean; max?: number };
+export type Field = { name: string; label: string; type: "text" | "textarea" | "select" | "date" | "datetime-local" | "number"; rich?: boolean; value: string; options?: Option[]; optional?: boolean; max?: number };
 export type TaskForm = { title: string; button: string; fields: Field[]; note?: string };
 // needs: something that must be done first, such as giving the person the Lecturer role.
 export type Prepared = { form: TaskForm; needs?: TaskAsk } | { problem: string };
@@ -124,7 +124,7 @@ export async function prepareForm(user: CurrentUser, { kind, args: a }: TaskAsk)
     case "write_lesson": {
       const cls = await classField(user, a.class);
       return cls ? done([cls, text("module", "Module", a.module ?? "Week 1", { max: 120 }), text("title", "Lesson title", a.title, { max: 140 }),
-        select("kind", "Kind", [{ value: "ONLINE", label: "Online" }, { value: "PRACTICAL", label: "Practical" }], /practical/i.test(a.kind ?? "") ? "PRACTICAL" : "ONLINE"), select("publish", "Who can see it", [{ value: "yes", label: "Publish it to students now" }, { value: "no", label: "Keep it as a draft for now" }], /^(?:yes|true|1)$/i.test(a.draft ?? "") ? "no" : "yes"), long("body", "Lesson", a.text || (a.files ? "Open the files below and study them carefully." : ""), 20000)],
+        select("kind", "Kind", [{ value: "ONLINE", label: "Online" }, { value: "PRACTICAL", label: "Practical" }], /practical/i.test(a.kind ?? "") ? "PRACTICAL" : "ONLINE"), select("publish", "Who can see it", [{ value: "yes", label: "Publish it to students now" }, { value: "no", label: "Keep it as a draft for now" }], /^(?:yes|true|1)$/i.test(a.draft ?? "") ? "no" : "yes"), { ...long("body", "Lesson", a.text || (a.files ? "Open the files below and study them carefully." : ""), 20000), rich: true }],
       "Read all of it carefully first, because AI can make mistakes. Published lessons reach the students attending this course at once.") : noClass;
     }
     case "add_to_lesson": {

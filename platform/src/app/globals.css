@@ -1344,3 +1344,18 @@ html.app .chat-screen > .room-replying { margin-inline: 8px; }
   .sa-new { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sa-new-icon { display: inline-flex; }
 }
+
+/* Lessons: a typeface made for easy reading, and the buttons above the box they are written in */
+.lesson-body, .lesson-body h2, .lesson-body h3 { font-family: var(--font-reading), var(--font-body), system-ui, sans-serif; }
+.lesson-body { font-weight: 350; letter-spacing: -.003em; }
+.lesson-body h2 { color: var(--olive-deep); font-weight: 650; }
+.lesson-body h3 { font-weight: 600; }
+.lesson-body strong { font-weight: 600; }
+.chalk .lesson-body h2 { color: inherit; }
+.lesson-editor { display: grid; gap: 8px; min-width: 0; }
+.lesson-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.lesson-tools button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 10px; background: #fff; color: var(--olive-deep); font: 600 .86rem/1 var(--font-body), sans-serif; cursor: pointer; }
+.lesson-tools button:hover, .lesson-tools button[aria-expanded="true"] { background: var(--olive-tint); }
+.lesson-tools .sign { min-width: 14px; text-align: center; }
+.lesson-tools b.small { font-size: .74rem; }
+.lesson-editor .lesson-paper { max-width: none; padding: 18px 16px; }

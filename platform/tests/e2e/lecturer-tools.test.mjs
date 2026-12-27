@@ -27,6 +27,22 @@ test("a lecturer writes a lesson with headings, lists, bold text and a YouTube v
   await submit(leo, 'button:has-text("Add module")');
   await leo.click('a:has-text("Write a lesson")');
   await leo.waitForURL(/content\/new/);
+  // The buttons put the signs in, Undo takes them back, and the preview shows what students will see.
+  const choose = (words) => leo.locator("#body").evaluate((el, w) => { const at = el.value.indexOf(w); el.focus(); el.setSelectionRange(at, at + w.length); }, words);
+  await leo.fill("#body", "Parts\n\nMouse\nKeyboard\n\nSave your work often.");
+  await leo.click('button:has-text("See how it looks")');
+  await choose("Parts"); await leo.locator(".lesson-tools button").first().click();
+  await choose("Mouse\nKeyboard"); await leo.click('.lesson-tools button:has-text("Steps")');
+  await choose("Save"); await leo.click('.lesson-tools button:has-text("Bold")');
+  assert.equal(await leo.inputValue("#body"), "# Parts\n\n1. Mouse\n2. Keyboard\n\n**Save** your work often.");
+  assert.equal(await leo.locator(".lesson-editor .lesson-paper h2").innerText(), "Parts");
+  assert.equal(await leo.locator(".lesson-editor .lesson-paper ol li").count(), 2);
+  assert.equal(await leo.locator(".lesson-editor .lesson-paper strong").innerText(), "Save");
+  if (process.env.SHOT_DIR) { await leo.setViewportSize({ width: 390, height: 844 }); await leo.locator(".lesson-editor").screenshot({ path: `${process.env.SHOT_DIR}/lesson-editor.png` }); await leo.setViewportSize({ width: 1280, height: 900 }); }
+  await leo.focus("#body");
+  await leo.keyboard.press("Control+z");
+  assert.doesNotMatch(await leo.inputValue("#body"), /\*\*/, "Undo takes the last button back");
+
   await leo.fill("#title", "The cash book");
   await leo.fill("#body", LESSON);
   await leo.fill("#videoUrl", "https://vimeo.com/12345");

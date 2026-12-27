@@ -1,4 +1,5 @@
 import { saveLessonAction } from "@/app/teaching-actions";
+import { LessonEditor } from "@/components/lesson-editor";
 import { LessonFileField } from "@/components/lesson-uploads";
 import type { LessonFileRef } from "@/lib/lesson-media";
 
@@ -27,8 +28,7 @@ export function LessonForm({ classId, modules, lesson = {} }: { classId: string;
       <div className="field"><label htmlFor="title">Title</label><input id="title" name="title" type="text" required maxLength={140} defaultValue={lesson.title ?? ""} /></div>
       <div className="field">
         <label htmlFor="body">Lesson</label>
-        <textarea id="body" name="body" required minLength={20} maxLength={20000} rows={14} defaultValue={lesson.body ?? ""} aria-describedby="body-hint" />
-        <span className="hint" id="body-hint">Leave a blank line between paragraphs. Start a line with <code>#</code> for a heading, <code>-</code> for a bullet point or <code>1.</code> for a numbered step, and put <code>**</code> around words to make them <strong>bold</strong>. Keep it short enough to read on a phone.</span>
+        <LessonEditor id="body" name="body" minLength={20} maxLength={20000} defaultValue={lesson.body ?? ""} />
       </div>
       <div className="field">
         <label htmlFor="videoUrl">YouTube video <span className="muted">(optional)</span></label>
