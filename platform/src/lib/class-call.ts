@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
+import { after } from "next/server";
 import { CALL_HOURS, callUrl, RING_SECONDS, type LiveCall } from "@/lib/call-rules";
 import { chatPlace, myRoomIds, roomMembers } from "@/lib/class-chat";
+import { notesPossible, writeNotes } from "@/lib/class-notes";
 import { prisma } from "@/lib/db";
 import { closeRoom, livekitKeys, whoIsIn } from "@/lib/livekit";
 import { conversationName } from "@/lib/message-rules";
@@ -30,6 +32,7 @@ export async function endCalls(where: Prisma.ClassCallWhereInput): Promise<numbe
   await prisma.classCall.updateMany({ where: { id: { in: calls.map((c) => c.id) } }, data: { endedAt: new Date() } });
   await Promise.all(calls.map(async (c) => {
     await closeRoom(c.room);
+    if (c.classId && notesPossible()) after(() => writeNotes(c.id));
     // Phones that may still be ringing stop, and show a missed call.
     if (Date.now() - c.startedAt.getTime() > (RING_SECONDS + 15) * 1000) return;
     const people = c.classId ? await roomMembers(c.classId) : c.conversation?.members.map((m) => m.userId) ?? [];

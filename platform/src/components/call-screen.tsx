@@ -10,6 +10,7 @@ import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icons";
 import { ALONE_MINUTES, CALL_LABEL, RING_SECONDS } from "@/lib/call-rules";
 import type { OpenCall } from "@/lib/class-call";
+import { useKeyPoints } from "@/components/use-key-points";
 import { tellApp } from "@/lib/time-app";
 import { startTone } from "@/lib/ring-tone";
 
@@ -30,7 +31,8 @@ function Picture({ track, mirror }: { track: VideoTrack; mirror: boolean }) {
 }
 
 // A live class also has its board, the staff's tools for it, and the class chat.
-type Classroom = { board: React.ReactNode; tools: React.ReactNode; chat: React.ReactNode };
+// keyPoints: whether they are being written, or null when that is not set up.
+type Classroom = { keyPoints: boolean | null; board: React.ReactNode; tools: React.ReactNode; chat: React.ReactNode };
 type View = "board" | "people" | "chat";
 const handOf = (p: Participant) => Number(p.attributes.hand) || 0;
 
@@ -141,6 +143,8 @@ export function CallScreen({ me, call, classroom }: { me: string; call: Omit<Ope
     return () => { tellApp({ type: "in-call", on: false }); clearInterval(timer); gone = true; void lock?.release().catch(() => {}); };
   }, [on]);
 
+  useKeyPoints(room, call.id, Boolean(on && classroom?.keyPoints && room?.localParticipant.isMicrophoneEnabled));
+
   const waiting = on && call.direct && caller && !answered;
   useEffect(() => (waiting ? startTone("wait") : undefined), [waiting]);
 
@@ -203,6 +207,7 @@ export function CallScreen({ me, call, classroom }: { me: string; call: Omit<Ope
       <header>
         <h1>{call.title}</h1>
         <p role="status">{stage === "joining" ? "Connecting…" : stage === "back" ? "Weak connection. Trying again…" : waiting ? "Calling…" : `${call.direct ? "" : `${list.length} in the ${classroom ? "class" : "call"} · `}${clock(seconds)}`}</p>
+        {classroom?.keyPoints && <p className="call-notes"><span aria-hidden="true">📝</span> Key points are being written for the class chat</p>}
       </header>
       {waiting && other && <div className="call-waiting"><Avatar name={other.name} photo={other.photo} size={120} /></div>}
       {classroom && (

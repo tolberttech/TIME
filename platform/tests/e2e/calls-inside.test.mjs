@@ -24,7 +24,22 @@ if (server) after(() => { livekit?.kill(); if (process.env.CI) console.log(log.s
 // A stand-in for Google's notification service: it checks the platform's sign-in and keeps what it is sent.
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const GOOGLE = "http://localhost:3122", pushes = [];
+// Grandpa AI's stand-in: what it was sent to hear and to write from.
+const heard = [], asked = [], refused = new Set();
 const google = createServer((req, res) => {
+  if (/^\/v1\/(audio|chat)\//.test(req.url)) {
+    const chunks = [];
+    return void req.on("data", (d) => chunks.push(d)).on("end", () => {
+      const whole = Buffer.concat(chunks);
+      const listening = req.url.endsWith("/audio/transcriptions");
+      if (listening) heard.push(whole); else asked.push(JSON.parse(whole.toString()).messages);
+      // Every piece is refused once: the phone sends it again.
+      const print = whole.subarray(whole.indexOf("Content-Type")).toString("latin1").slice(0, 2000);
+      const refuse = listening && !refused.has(print) && Boolean(refused.add(print));
+      res.writeHead(refuse ? 503 : 200, { "Content-Type": "application/json", "X-Grandpa-Request-Cost-Usd": "0.01" });
+      res.end(JSON.stringify(refuse ? { error: { code: "unavailable" } } : listening ? { text: "Write every sale in the cash book the same day." } : { choices: [{ message: { content: "- Write every sale in the **cash book** the same day.\n- Check the cash each evening.\n\nTo do:\n- Bring your cash book on Friday." } }] }));
+    });
+  }
   let body = "";
   req.on("data", (d) => { body += d; }).on("end", () => {
     const answer = (code, json) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(json)); };
@@ -47,7 +62,7 @@ const FIREBASE = {
   FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ project_id: "time-test", client_email: "ring@time-test", private_key: privateKey.export({ type: "pkcs8", format: "pem" }), token_uri: `${GOOGLE}/token` }, null, 2),
 };
 const pushed = async (type, token) => { for (let i = 0; i < 50; i++) { const p = pushes.find((m) => m.data.type === type && m.token === token); if (p) return p; await new Promise((r) => { setTimeout(r, 200); }); } throw new Error(`No "${type}" was sent to ${token}: ${JSON.stringify(pushes)}`); };
-const ctx = server ? useApp({ ...FIREBASE, LIVEKIT_URL: "ws://localhost:7880", LIVEKIT_API_KEY: "devkey", LIVEKIT_API_SECRET: "secret" }, { browserArgs: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] }) : {};
+const ctx = server ? useApp({ ...FIREBASE, GRANDPA_API_KEY: "gpa_test_key", GRANDPA_API_URL: `${GOOGLE}/v1`, LIVEKIT_URL: "ws://localhost:7880", LIVEKIT_API_KEY: "devkey", LIVEKIT_API_SECRET: "secret" }, { browserArgs: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] }) : {};
 const shot = async (page, name) => { if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` }); };
 const idOf = async (p) => (await testDb('SELECT id FROM "user" WHERE email = $1', [p.email]))[0].id;
 const open = async () => (await testDb('SELECT count(*)::int AS n FROM class_call WHERE "endedAt" IS NULL'))[0].n;
@@ -333,6 +348,14 @@ test("a live class is held in the classroom: the board, raised hands, the chat a
   await ama.locator('.chalk-note:has-text("bring your cash book")').waitFor();
   assert.equal(await ama.locator(".board-tools").count(), 0, "students do not write on the board");
 
+  // Everyone sees that key points are being written; only staff can switch them off.
+  await ama.locator('.call-notes:has-text("Key points are being written")').waitFor();
+  assert.equal(await ama.locator(".board-check").count(), 0);
+  await leo.click(".board-check input");
+  await ama.locator(".call-notes").waitFor({ state: "detached" });
+  await leo.click(".board-check input");
+  await ama.locator(".call-notes").waitFor();
+
   // Hands go up for all to see; the lecturer lowers one.
   await ama.click('button[title="Raise your hand"]');
   await leo.locator('button.hand[title="Lower Ama Kollie\'s hand"]').waitFor();
@@ -360,9 +383,29 @@ test("a live class is held in the classroom: the board, raised hands, the chat a
   await ama.locator(".chalk-note").waitFor({ state: "detached" });
 
   // Attendance: those who came are ready to be marked present, and nothing is saved until the lecturer does.
+  const pieces = () => testDb(`SELECT "userId", text FROM class_call_word WHERE "callId" = $1 AND kind = 'SAID'`, [callId]);
+  heard.length = 0; asked.length = 0;
+  await new Promise((r) => { setTimeout(r, 4000); });
   await leo.click('button:has-text("End class")');
   await ama.locator('.call-over:has-text("The class has ended")').waitFor();
   await leo.waitForURL(/\/teach\//);
+  // Key points: only from the microphone that was on, posted by themselves, and the words are then deleted.
+  await ama.goto(`${URL_BASE}/classroom/${classId}`);
+  await ama.locator('.room-text:has-text("Key points of our live class")').waitFor({ timeout: 40000 });
+  await shot(ama, "key-points");
+  const points = await ama.locator('.room-text:has-text("Key points of our live class")').innerText();
+  assert.match(points, /QuickBooks · [\s\S]*• Write every sale in the cash book the same day\.[\s\S]*To do:\n• Bring your cash book[\s\S]*Written by Grandpa AI/);
+  assert.ok(refused.size > 0 && heard.length >= 2, "a refused piece is sent again");
+  const material = asked.at(-1).at(-1).content;
+  assert.match(material, /The lesson "What is bookkeeping\?" was put on the board[\s\S]*Written on the board: Today: bring your cash book[\s\S]*Lecturer: Write every sale/);
+  assert.doesNotMatch(material, /A student:|Ama|Leo/);
+  assert.deepEqual(await pieces(), []);
+  assert.equal((await testDb(`SELECT count(*)::int AS n FROM class_chat_message WHERE body LIKE '%Key points%'`))[0].n, 1);
+  assert.match((await testDb(`SELECT summary FROM audit_log WHERE action = 'class_call.key_points' ORDER BY "createdAt" DESC LIMIT 1`))[0].summary, /US\$0\.\d\d of Grandpa AI credit/);
+  // Too late, or never in this class: nothing is taken.
+  const late = await as(ctx, PEOPLE.registrar);
+  assert.equal((await late.request.post(`${URL_BASE}/api/class-words/${callId}?piece=${randomUUID()}&seconds=5&ago=0`, { headers: { Origin: URL_BASE, "Content-Type": "audio/webm" }, data: Buffer.alloc(200) })).status(), 410);
+  await late.context().close();
   await leo.goto(`${URL_BASE}/teach/${classId}/sessions/${sessionId}`);
   assert.equal(await leo.locator('input[value="PRESENT"]:checked').count(), 2);
   assert.equal((await testDb('SELECT count(*)::int AS n FROM attendance WHERE "sessionId" = $1', [sessionId]))[0].n, 0);

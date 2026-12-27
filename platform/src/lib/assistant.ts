@@ -164,7 +164,32 @@ export function cleanAnswer(text: unknown, max = 1500): string | null {
   return clean.length > max ? `${clean.slice(0, max - 3).trimEnd()}…` : clean;
 }
 
-export type GrandpaResult = { answer: string; raw: string } | { reason: "off" | "busy" | "unavailable" };
+export type GrandpaResult = { answer: string; raw: string; cost: number } | { reason: "off" | "busy" | "unavailable" };
+
+// What a call was charged, in US dollars.
+const costOf = (res: Response) => Number(res.headers.get("x-grandpa-request-cost-usd")) || 0;
+
+// Turns a piece of recorded speech into text. Expect: names and words that may come up.
+export async function listenGrandpa(sound: Uint8Array<ArrayBuffer>, mime: string, expect: string): Promise<{ text: string; cost: number } | { reason: "off" | "busy" | "unavailable" }> {
+  const key = process.env.GRANDPA_API_KEY;
+  if (!key) return { reason: "off" };
+  try {
+    const form = new FormData();
+    form.set("file", new Blob([sound], { type: mime }), `speech.${mime.split("/")[1]}`);
+    form.set("model", "grandpa-listen");
+    form.set("prompt", expect.slice(0, 480));
+    const res = await fetch(`${process.env.GRANDPA_API_URL || GRANDPA_URL}/audio/transcriptions`, { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(40_000) });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || typeof data?.text !== "string") {
+      console.error("Grandpa AI (listening):", res.status, data?.error?.code ?? "");
+      return { reason: res.status === 429 ? "busy" : "unavailable" };
+    }
+    return { text: data.text.trim(), cost: costOf(res) };
+  } catch (error) {
+    console.error("Grandpa AI (listening):", error instanceof Error ? error.name : "error");
+    return { reason: "unavailable" };
+  }
+}
 
 // One call to Grandpa AI. The key is read on the server and never leaves it.
 // raw: also what was written before it was tidied, for reading tasks out of it.
@@ -185,7 +210,7 @@ export async function askGrandpa(messages: ChatMessage[], { maxTokens = 400, max
       return { reason: res.status === 429 ? "busy" : "unavailable" };
     }
     const answer = cleanAnswer(data?.choices?.[0]?.message?.content, maxChars);
-    return answer ? { answer, raw: String(data.choices[0].message.content) } : { reason: "unavailable" };
+    return answer ? { answer, raw: String(data.choices[0].message.content), cost: costOf(res) } : { reason: "unavailable" };
   } catch (error) {
     console.error("Grandpa AI:", error instanceof Error ? error.name : "error");
     return { reason: "unavailable" };
