@@ -13,6 +13,7 @@ import { youtubeId } from "@/lib/video";
 import { formatDateTime } from "@/lib/format";
 import { classMemberIds, notify } from "@/lib/notify";
 import { classCan, type ClassTask } from "@/lib/permissions";
+import { refreshClassTimes } from "@/lib/push";
 import { requireUser } from "@/lib/session";
 
 // Every action checks again that the person works with this class and may do this task.
@@ -200,7 +201,24 @@ export async function createSessionAction(form: FormData) {
     body: `${cls.course.title}, ${formatDateTime(d.startsAt)} (Liberia time).${d.meetingUrl ? " The link to join is on your class page." : ""}`,
     href: `/learn/${classId}`,
   });
+  await refreshClassTimes(classId);
   back(returnTo, "ok", "Session added. Your students have been told.");
+}
+
+// A session that will not happen, or was added with the wrong time. Once attendance is taken it stays.
+export async function cancelSessionAction(form: FormData) {
+  const classId = String(form.get("classId") ?? "");
+  const returnTo = `/teach/${classId}/sessions`;
+  const { user, cls } = await requireStaff(classId, "sessions.manage");
+  const session = await prisma.classSession.findFirst({ where: { id: String(form.get("sessionId") ?? ""), classId } });
+  if (!session) back(returnTo, "error", "That session no longer exists.");
+  // The conditions are part of the deletion, so attendance taken in the same moment is not lost.
+  const gone = await prisma.classSession.deleteMany({ where: { id: session.id, startsAt: { gt: new Date() }, attendance: { none: {} } } });
+  if (!gone.count) back(returnTo, "error", "Only a session that has not started, with no attendance taken, can be cancelled.");
+  await audit({ actor: user, action: "session.cancelled", summary: `${user.name} cancelled "${session.title}" for ${classLabel(cls)}`, entityType: "session", entityId: session.id });
+  await notify(await classMemberIds(classId), { title: `Cancelled: ${session.title}`, body: `${cls.course.title}. The session on ${formatDateTime(session.startsAt)} will not take place.`, href: `/learn/${classId}` });
+  await refreshClassTimes(classId);
+  back(returnTo, "ok", "Session cancelled. Your students have been told.");
 }
 
 // After a live class, the lecturer adds the link to its recording for students who missed it.

@@ -13,6 +13,7 @@ import { FaultReporter } from "@/components/fault-reporter";
 import { TableCards } from "@/components/table-cards";
 import { AppBridge } from "@/components/app-bridge";
 import { pushAppConfig } from "@/lib/push";
+import { ClassReminder } from "@/components/class-reminder";
 import { Ringer } from "@/components/ringer";
 import { livekitKeys } from "@/lib/livekit";
 import { NavProgress } from "@/components/nav-progress";
@@ -98,6 +99,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <TableCards />
         {user && <FaultReporter />}
         {user && livekitKeys() && <Ringer />}
+        {user && <ClassReminder />}
         {user && <AppBridge push={livekitKeys() ? pushAppConfig() : null} />}
         <header className="site-header">
           <div className="wrap topbar">

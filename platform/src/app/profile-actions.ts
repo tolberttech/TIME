@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cleanReminders, remindersText } from "@/lib/reminder-rules";
 import { back } from "@/lib/action-helpers";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
@@ -68,6 +69,15 @@ export async function saveMessageAlertsAction(form: FormData) {
   const on = form.get("messages") === "yes";
   await prisma.user.update({ where: { id: user.id }, data: { pushMessages: on } });
   back(SETTINGS, "ok", on ? "Your phone will tell you about new messages." : "Your phone will not tell you about new messages. Calls still ring.");
+}
+
+// When to be reminded that a class starts, and whether the last reminder rings.
+export async function saveClassRemindersAction(form: FormData) {
+  const user = await requireUser();
+  const classReminders = cleanReminders(form.getAll("minutes"));
+  const classAlarm = form.get("alarm") === "yes" && classReminders.length > 0;
+  await prisma.user.update({ where: { id: user.id }, data: { classReminders, classAlarm } });
+  back(SETTINGS, "ok", classReminders.length ? remindersText(classReminders, classAlarm) : "You will not be reminded before your classes.");
 }
 
 // Blocking is between students. The blocked student is not told; they simply cannot write any more.

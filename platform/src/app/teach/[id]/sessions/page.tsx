@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createSessionAction, saveRecordingAction } from "@/app/teaching-actions";
+import { cancelSessionAction, createSessionAction, saveRecordingAction } from "@/app/teaching-actions";
 import { KindPill, TeachNav } from "@/components/learning";
 import { Notices } from "@/components/notice";
 import { requireClassStaff } from "@/lib/class-access";
@@ -44,7 +44,16 @@ export default async function Sessions({ params, searchParams }: { params: Promi
                     </form>
                   ) : <span className="muted">—</span>}
                 </td>
-                <td><Link className="btn ghost sm" href={`/teach/${id}/sessions/${s.id}`}>Take attendance</Link></td>
+                <td><Link className="btn ghost sm" href={`/teach/${id}/sessions/${s.id}`}>Take attendance</Link>
+                  {s.startsAt > now && !s.attendance.length && (
+                    <details className="cancel-session"><summary>Cancel session</summary>
+                      <form action={cancelSessionAction}>
+                        <input type="hidden" name="classId" value={id} /><input type="hidden" name="sessionId" value={s.id} />
+                        <p className="small">Your students will be told.</p>
+                        <button className="btn danger sm" type="submit">Yes, cancel it</button>
+                      </form>
+                    </details>
+                  )}</td>
               </tr>
             );
           })}

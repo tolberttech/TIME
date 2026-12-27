@@ -2,7 +2,9 @@ import Link from "next/link";
 import { changePasswordAction, updatePhoneAction } from "@/app/account-actions";
 import { requestDeletionAction } from "@/app/community-actions";
 import { DELETION_KEEPS, DELETION_REASON_MAX, DELETION_REMOVES } from "@/lib/account-deletion";
-import { removePhotoAction, saveActiveStatusAction, saveMessageAlertsAction, saveProfileAction } from "@/app/profile-actions";
+import { removePhotoAction, saveActiveStatusAction, saveClassRemindersAction, saveMessageAlertsAction, saveProfileAction } from "@/app/profile-actions";
+import { AlarmPermission } from "@/components/alarm-permission";
+import { REMINDER_CHOICES } from "@/lib/reminder-rules";
 import { PhotoPicker } from "@/components/photo-picker";
 import { prisma } from "@/lib/db";
 import { BIO_MAX, COUNTY_MAX } from "@/lib/people-rules";
@@ -16,7 +18,7 @@ export const metadata = { title: "Your account" };
 
 export default async function AccountSettings({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
-  const me = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { bio: true, county: true, showActive: true, pushMessages: true } });
+  const me = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { bio: true, county: true, showActive: true, pushMessages: true, classReminders: true, classAlarm: true } });
   return (
     <div className="stack lg" style={{ maxWidth: 560 }}>
       <div className="stack">
@@ -62,6 +64,19 @@ export default async function AccountSettings({ searchParams }: { searchParams: 
           <label className="row" style={{ gap: 8 }}><input type="checkbox" name="messages" value="yes" defaultChecked={me.pushMessages} /><span>Tell me about new messages</span></label>
           <div><button className="btn ghost" type="submit">Save</button></div>
         </form>
+      </section>
+
+      <section className="card stack" id="reminders" aria-labelledby="reminders-h">
+        <h2 id="reminders-h">Class reminders</h2>
+        <p className="small muted">Choose how long before a class starts you want to be reminded. The TIME Android app, version 1.3.0 or newer, reminds you when it is closed, and even with no internet. In a browser you are reminded while TIME Learning is open.</p>
+        <form className="form" action={saveClassRemindersAction}>
+          <fieldset className="reminder-choices"><legend>Remind me before a class</legend>
+            {REMINDER_CHOICES.map((c) => <label key={c.minutes}><input type="checkbox" name="minutes" value={c.minutes} defaultChecked={me.classReminders.includes(c.minutes)} /><span>{c.label}</span></label>)}
+          </fieldset>
+          <label className="row" style={{ gap: 8 }}><input type="checkbox" name="alarm" value="yes" defaultChecked={me.classAlarm} /><span>Ring like an alarm for the last reminder</span></label>
+          <div><button className="btn ghost" type="submit">Save</button></div>
+        </form>
+        <AlarmPermission choices={`${me.classReminders.join()}-${me.classAlarm}`} />
       </section>
 
       <section className="card stack" aria-labelledby="details-h">

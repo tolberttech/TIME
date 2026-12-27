@@ -80,6 +80,20 @@ export async function alertPhones(news: MessageNews[]) {
   }
 }
 
+// A class was added or cancelled: the phones of its students and staff ask for their class times again.
+export async function refreshClassTimes(classId: string) {
+  const s = settings();
+  if (!s) return;
+  try {
+    const people = { status: "ACTIVE" as const, OR: [{ enrolments: { some: { classId, status: "ACTIVE" as const } } }, { classStaff: { some: { classId } } }] };
+    const phones = await prisma.pushDevice.findMany({ where: { classTimes: true, session: { expiresAt: { gt: new Date() }, user: people } }, select: { id: true, token: true } });
+    await tell(s, phones.map((phone) => ({ phone, news: { type: "times", id: classId } })), "604800s");
+  } catch (e) {
+    // The phone also asks each time the app is opened, and once more before it reminds.
+    console.error("Phones could not be told of a class time:", e instanceof Error ? e.message : e);
+  }
+}
+
 export async function pushHealth(): Promise<"off" | "ok" | "failing"> {
   if (!process.env.FIREBASE_APP_CONFIG && !process.env.FIREBASE_SERVICE_ACCOUNT) return "off";
   const s = settings();

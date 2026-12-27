@@ -217,10 +217,29 @@ public class WebActivity extends Activity {
         case "in-call":
           inCall(said.optBoolean("on"));
           break;
+        case "times":
+          new Thread(() -> Reminders.refresh(getApplicationContext(), System.currentTimeMillis(), Reminders::fromPlatform)).start();
+          break;
+        case "alarms":
+          answer.accept("{\"type\":\"alarms\",\"exact\":" + Reminders.onTime(this) + "}");
+          break;
+        case "alarms-allow":
+          allowAlarms();
+          break;
         default:
       }
     } catch (JSONException e) {
       // A newer platform may say things this version does not know.
+    }
+  }
+
+  /** Opens Android's own page where the person lets the app remind them exactly on time. */
+  private void allowAlarms() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+    try {
+      startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName())));
+    } catch (ActivityNotFoundException e) {
+      // This phone has no such page: reminders still come, perhaps a little late.
     }
   }
 
@@ -262,6 +281,7 @@ public class WebActivity extends Activity {
     super.onResume();
     inFront = this;
     Messages.clear(this);
+    Reminders.quiet(this);
   }
 
   @Override
