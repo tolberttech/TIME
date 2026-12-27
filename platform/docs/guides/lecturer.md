@@ -18,6 +18,8 @@
 
 **Writing a lesson so it reads well on a phone:**
 
+Choose some words or a line, then tap **Heading**, **Small heading**, **Bold**, **Bullets** or **Steps** above the lesson box. Tap again to take it away. **See how it looks** shows the lesson as students will see it. The buttons put these signs in for you; you can also type them:
+
 | Type this | To get |
 |---|---|
 | `# Heading` at the start of a line | a heading (`##` for a smaller one) |

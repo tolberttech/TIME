@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { prepareTask, runTask, type TaskResult } from "@/app/assistant-task-actions";
 import { Icon } from "@/components/icons";
+import { LessonEditor } from "@/components/lesson-editor";
 import { KindIcon } from "@/components/lesson-uploads";
 import type { TaskAsk } from "@/lib/assistant-tasks";
 import type { LessonFileRef } from "@/lib/lesson-media";
@@ -38,7 +39,7 @@ function Form({ form, files, onRun, onSkip }: { form: TaskForm; files: LessonFil
             <label htmlFor={props.id}>{f.label}{f.optional && <span className="muted"> (optional)</span>}</label>
             {f.type === "select" ? (
               <select {...props}><option value="" disabled={!f.optional}>{f.optional ? "None" : "Choose…"}</option>{f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-            ) : f.type === "textarea" ? <textarea {...props} maxLength={f.max} rows={6} /> : <input {...props} type={f.type} maxLength={f.max} />}
+            ) : f.rich ? <LessonEditor id={props.id} name={f.name} defaultValue={f.value} maxLength={f.max} rows={8} /> : f.type === "textarea" ? <textarea {...props} maxLength={f.max} rows={6} /> : <input {...props} type={f.type} maxLength={f.max} />}
           </div>
         );
       })}

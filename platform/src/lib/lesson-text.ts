@@ -63,3 +63,41 @@ export function parseLesson(text: string): Block[] {
   endParagraph();
   return blocks;
 }
+
+// The buttons above the lesson box: each puts the marks in for the lecturer, on the lines or words chosen.
+export type Mark = "heading" | "subheading" | "bold" | "bullets" | "steps";
+export type Change = { from: number; to: number; insert: string; selectFrom: number; selectTo: number };
+
+const LINE_MARK = /^\s*(?:#{1,3}\s+|[-*•]\s+|\d{1,3}[.)]\s+)/;
+
+export function applyMark(text: string, start: number, end: number, mark: Mark): Change {
+  if (mark === "bold") {
+    const chosen = text.slice(start, end);
+    if (!chosen.trim()) return { from: start, to: end, insert: "**important words**", selectFrom: start + 2, selectTo: start + 17 };
+    // Bold cannot run over the end of a line, so each line gets its own marks, after its bullet or number.
+    const lines = chosen.split("\n").map((l) => {
+      const lead = (LINE_MARK.exec(l)?.[0] ?? /^\s*/.exec(l)![0]), words = l.slice(lead.length).trimEnd(), tail = l.slice(lead.length + words.length);
+      if (!words) return l;
+      return /^\*\*.+\*\*$/.test(words) ? `${lead}${words.slice(2, -2)}${tail}` : `${lead}**${words.replace(/\*\*/g, "")}**${tail}`;
+    });
+    const insert = lines.join("\n");
+    return { from: start, to: end, insert, selectFrom: start, selectTo: start + insert.length };
+  }
+  // The other marks belong to whole lines.
+  const from = text.lastIndexOf("\n", start - 1) + 1;
+  const next = text.indexOf("\n", end > start && text[end - 1] === "\n" ? end - 1 : end);
+  const to = next < 0 ? text.length : next;
+  const lines = text.slice(from, to).split("\n");
+  const has = { heading: /^#\s+/, subheading: /^##\s+/, bullets: /^[-*•]\s+/, steps: /^\d{1,3}[.)]\s+/ }[mark];
+  const written = lines.filter((l) => l.trim());
+  // Pressed again, it takes the marks away.
+  const off = written.length > 0 && written.every((l) => has.test(l.trimStart()));
+  let n = 0;
+  const insert = lines.map((l) => {
+    if (!l.trim() && lines.length > 1) return l;
+    const words = l.replace(LINE_MARK, "");
+    if (off) return words;
+    return `${mark === "heading" ? "# " : mark === "subheading" ? "## " : mark === "bullets" ? "- " : `${++n}. `}${words}`;
+  }).join("\n");
+  return { from, to, insert, selectFrom: written.length > 1 ? from : from + insert.length, selectTo: from + insert.length };
+}
