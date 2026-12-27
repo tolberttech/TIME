@@ -29,6 +29,7 @@ const standIn = createServer((req, res) => {
       if (Math.max(...sizes) > 8000 || sizes.reduce((a, b) => a + b, 0) > 24000) {
         res.statusCode = 400; res.end(JSON.stringify({ error: { message: "Too long", type: "x", code: "message_too_long" } })); return;
       }
+      if (mode === "day") { res.statusCode = 429; res.setHeader("X-RateLimit-Remaining-Today", "0"); res.end(JSON.stringify({ error: { message: "Wait", type: "x", code: "rate_limit_exceeded" } })); return; }
       if (mode === "credit") { res.statusCode = 429; res.end(JSON.stringify({ error: { message: "Buy more", type: "x", code: "credit_used_up" } })); return; }
       res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: "**Yes.** Evening classes depend on the program; ask us on WhatsApp." } }] }));
       return;
@@ -127,6 +128,12 @@ test("staff get an assistant inside the platform that knows their work and draft
   await admin.fill("#sa-input", "How do I reset a password?");
   await admin.press("#sa-input", "Enter");
   await admin.locator('.sa-error:has-text("You did nothing wrong")').waitFor();
+  // A limit for the whole day is not called a short rush.
+  mode = "day";
+  await admin.fill("#sa-input", "How do I add a lesson file?");
+  await admin.press("#sa-input", "Enter");
+  await admin.locator('.sa-error:has-text("You did nothing wrong")').nth(1).waitFor();
+  mode = "credit";
   // Greetings, their classes and waiting work are answered without it.
   const say = async (q) => { await admin.fill("#sa-input", q); await admin.press("#sa-input", "Enter"); };
   const asked = received.length;

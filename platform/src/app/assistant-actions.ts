@@ -141,7 +141,7 @@ export async function askStaffAssistant(input: unknown): Promise<AssistantReply>
   if (read.tasks.length) return { answer: cleanAnswer(read.text, 600) ?? READY, tasks: read.tasks };
   if (order) return { answer: READY, tasks: [order] };
   if ("reason" in reply) {
-    if (reply.reason === "account") await alertAccount(reply.code);
+    if ("code" in reply) await alertAccount(reply.code);
     // The first two lines are the date and who is signed in.
     if (asksWhatWaits(asked)) return { answer: `Here is what the platform shows for you now:\n${summary.split("\n").slice(2).map((l) => `• ${l}`).join("\n")}` };
     return { reason: reply.reason };

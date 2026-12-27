@@ -15,6 +15,7 @@ describe("questions the platform answers itself", () => {
   it("tells a short rush from an account that needs attention", () => {
     expect(refusal(429, "rate_limit_exceeded")).toBe("busy");
     expect(refusal(429, "credit_used_up")).toBe("account");
+    expect(refusal(429, "daily_rate_limit")).toBe("account");
     expect(refusal(429, "")).toBe("account");
     expect(refusal(401, "invalid_api_key")).toBe("account");
     expect(refusal(500, "")).toBe("unavailable");
