@@ -5,6 +5,8 @@ import { mayAddLessonFiles } from "@/lib/lesson-files";
 import { prisma } from "@/lib/db";
 import { isWordy, lessonTaskFor, plainWords, readOrder, severalOrders, usableWords, WORDS_IN } from "@/lib/assistant-orders";
 import { readTasks, type TaskAsk } from "@/lib/assistant-tasks";
+import { alertAccount } from "@/lib/assistant-alert";
+import { asksWhatWaits, ownQuestion } from "@/lib/assistant-own";
 import { askGrandpa, cleanAnswer, STAFF_LIMITS, STAFF_PREFIX } from "@/lib/assistant";
 import { formatDateTime } from "@/lib/format";
 import { teachingAgenda } from "@/lib/home";
@@ -14,7 +16,7 @@ import { APPROVAL_LABEL, can, canDecide, ROLE_LABEL, supportCategoriesFor, visib
 import { getCurrentUser, type CurrentUser } from "@/lib/session";
 import { STAFF_ANSWER_MAX, staffAskSchema, staffMessages, wordsFor } from "@/lib/staff-assistant";
 
-export type AssistantReply = { answer: string; tasks?: TaskAsk[] } | { reason: "off" | "busy" | "unavailable" | "invalid" | "signed-out" };
+export type AssistantReply = { answer: string; tasks?: TaskAsk[] } | { reason: "off" | "limit" | "busy" | "account" | "unavailable" | "invalid" | "signed-out" };
 
 const MINUTE = 60_000;
 const NOW = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Monrovia" });
@@ -71,6 +73,18 @@ async function workSummary(user: CurrentUser): Promise<string> {
   return lines.join("\n");
 }
 
+// "What class am I teaching?", from the platform's own records.
+async function classesTaught(user: CurrentUser): Promise<string> {
+  const classes = isTeaching(user.role) ? await teachingAgenda(user.id, user.role) : [];
+  if (classes.length) {
+    const lines = classes.map((c) => `• ${c.label}: ${c.students} ${c.students === 1 ? "student" : "students"}${c.sessions[0] ? `, next session ${formatDateTime(c.sessions[0].startsAt)}` : ", no session planned in the next two weeks"}`);
+    return `You are teaching ${classes.length} ${classes.length === 1 ? "class" : "classes"}:\n${lines.join("\n")}\nOpen Classes in the menu to go to them.`;
+  }
+  if (isTeaching(user.role)) return "No class is assigned to you yet. The registrar or an administrator can assign you to one.";
+  const running = await prisma.courseClass.count({ where: { status: { not: "ENDED" }, enrolments: { some: { status: "ACTIVE" } } } });
+  return `You are not teaching a class: your role is ${ROLE_LABEL[user.role]}, and only lecturers and facilitators are assigned to classes. ${running === 1 ? "1 class has" : `${running} classes have`} students now.${can(user.role, "classrooms.view") ? " You can open every one of them under Administration, Classrooms." : ""}`;
+}
+
 const READY = "Check the details, change anything that is not right, then press the button.";
 // Long enough for a lesson to be written.
 const STAFF_SECONDS = 45;
@@ -81,6 +95,9 @@ export async function askStaffAssistant(input: unknown): Promise<AssistantReply>
   if (!isStaff(user.role)) return { reason: "off" };
   const parsed = staffAskSchema.safeParse(input);
   if (!parsed.success) return { reason: "invalid" };
+  const own = parsed.data.attached?.length ? null : ownQuestion(parsed.data.question);
+  if (own === "hello") return { answer: `Hello ${user.name.split(" ")[0]}. How can I help you today? Ask me what is waiting for you, how to do something, or tell me what to prepare.` };
+  if (own === "classes") return { answer: await classesTaught(user) };
   if (!process.env.GRANDPA_API_KEY) return { reason: "off" };
 
   // Counted by account (as a one-way code), separately from the public website's share.
@@ -90,7 +107,7 @@ export async function askStaffAssistant(input: unknown): Promise<AssistantReply>
     prisma.assistantQuestion.count({ where: { visitor, createdAt: { gte: new Date(now - 10 * MINUTE) } } }),
     prisma.assistantQuestion.count({ where: { visitor, createdAt: { gte: new Date(now - 1440 * MINUTE) } } }),
   ]);
-  if (recent >= STAFF_LIMITS.perTenMinutes || today >= STAFF_LIMITS.perDay) return { reason: "busy" };
+  if (recent >= STAFF_LIMITS.perTenMinutes || today >= STAFF_LIMITS.perDay) return { reason: "limit" };
   await prisma.assistantQuestion.create({ data: { visitor } });
   // Old rows are only needed for the limits above.
   await prisma.assistantQuestion.deleteMany({ where: { createdAt: { lt: new Date(now - 2 * 1440 * MINUTE) } } });
@@ -105,6 +122,7 @@ export async function askStaffAssistant(input: unknown): Promise<AssistantReply>
     if (isWordy(order.kind) && !order.args[WORDS_IN[order.kind]] && !(order.kind === "create_assessment" && order.args.type === "quiz") && !(attached.length && !order.args.title)) {
       const lesson = order.kind === "write_lesson";
       const written = await askGrandpa(wordsFor(order.kind, asked, user.role), { maxTokens: lesson ? 1400 : 500, maxChars: 3000, seconds: STAFF_SECONDS });
+      if ("code" in written) await alertAccount(written.code);
       const words = "raw" in written ? usableWords(lesson ? written.raw : written.answer) : null;
       const text = words ?? plainWords(order.kind, asked);
       if (text) order.args[WORDS_IN[order.kind]] = text;
@@ -116,11 +134,17 @@ export async function askStaffAssistant(input: unknown): Promise<AssistantReply>
   // Grandpa AI is told only how many files there are, never their names or what is in them.
   const files = attached.length;
   const question = files ? `${asked}\n(They attached ${files} ${files === 1 ? "file" : "files"} for a lesson: ${attached.join(", ")}.)` : asked;
-  const reply = await askGrandpa(staffMessages({ ...parsed.data, question }, user.role, await workSummary(user)), { maxTokens: 1200, maxChars: STAFF_ANSWER_MAX, seconds: STAFF_SECONDS });
+  const summary = await workSummary(user);
+  const reply = await askGrandpa(staffMessages({ ...parsed.data, question }, user.role, summary), { maxTokens: 1200, maxChars: STAFF_ANSWER_MAX, seconds: STAFF_SECONDS });
   const read = "raw" in reply ? readTasks(reply.raw, user.role) : { text: "", tasks: [] };
   if (files) read.tasks = lessonTaskFor(asked, read.tasks, user.role);
   if (read.tasks.length) return { answer: cleanAnswer(read.text, 600) ?? READY, tasks: read.tasks };
   if (order) return { answer: READY, tasks: [order] };
-  if ("reason" in reply) return reply;
+  if ("reason" in reply) {
+    if (reply.reason === "account") await alertAccount(reply.code);
+    // The first two lines are the date and who is signed in.
+    if (asksWhatWaits(asked)) return { answer: `Here is what the platform shows for you now:\n${summary.split("\n").slice(2).map((l) => `• ${l}`).join("\n")}` };
+    return { reason: reply.reason };
+  }
   return { answer: cleanAnswer(read.text, STAFF_ANSWER_MAX) ?? "I could not prepare that. Please say it another way, with the names in full." };
 }

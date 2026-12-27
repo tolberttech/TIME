@@ -33,6 +33,7 @@ const standIn = createServer((req, res) => {
       res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: "**Yes.** Evening classes depend on the program; ask us on WhatsApp." } }] }));
       return;
     }
+    if (req.url === "/v1/models") { res.setHeader("X-Grandpa-Credit-Remaining", "4.20"); res.end("{}"); return; }
     res.statusCode = 404;
     res.end("{}");
   });
@@ -125,7 +126,22 @@ test("staff get an assistant inside the platform that knows their work and draft
   await admin.click(".sa-launch");
   await admin.fill("#sa-input", "How do I reset a password?");
   await admin.press("#sa-input", "Enter");
-  await admin.locator('.sa-error:has-text("try again in a few minutes")').waitFor();
+  await admin.locator('.sa-error:has-text("You did nothing wrong")').waitFor();
+  // Greetings, their classes and waiting work are answered without it.
+  const say = async (q) => { await admin.fill("#sa-input", q); await admin.press("#sa-input", "Enter"); };
+  const asked = received.length;
+  await say("Hi");
+  await admin.locator('.sa-msg.bot p:has-text("How can I help you today?")').waitFor();
+  await say("What class I’m teaching");
+  await admin.locator('.sa-msg.bot p:has-text("You are not teaching a class")').waitFor();
+  assert.equal(received.length, asked, "neither was sent to Grandpa AI");
+  await say("What is waiting for me?");
+  await admin.locator('.sa-msg.bot p:has-text("Unread messages: 0")').waitFor();
+  // The administrators are told once, with the reason.
+  await admin.goto(`${URL_BASE}/notifications`);
+  assert.equal(await admin.locator('text=The Assistant has stopped').count(), 1);
+  await admin.goto(`${URL_BASE}/admin/system`);
+  assert.match(await admin.locator(".notice.error").allInnerTexts().then((t) => t.join(" ")), /credit used up/);
   mode = "ok";
   assert.deepEqual(admin.problems, []);
   await admin.context().close();

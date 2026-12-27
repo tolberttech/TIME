@@ -18,7 +18,9 @@ const SAID_NO = /\bI (?:cannot|can't|can not|am unable|am not able)\b/i;
 
 const PROBLEM: Record<Exclude<AssistantReply, { answer: string }>["reason"], string> = {
   off: "The assistant is not switched on yet. Please ask a system administrator.",
-  busy: "You have asked a lot in a short time, or the assistant is busy. Please try again in a few minutes.",
+  limit: "You have asked many questions in a short time. Please wait ten minutes and try again.",
+  busy: "Many people are asking Grandpa AI right now. Please try again in a minute.",
+  account: "Grandpa AI is not answering TIME's questions right now. You did nothing wrong: TIME's Grandpa AI account needs attention, and the administrators have been told. You can still use the forms under See what I can do, and ask what is waiting for you.",
   unavailable: "The assistant could not answer just now. Please try again in a moment.",
   invalid: "Please make your question a little shorter and try again.",
   "signed-out": "Your session has ended. Please sign in again.",
@@ -112,7 +114,7 @@ export function StaffAssistant({ firstName, role, suggestions, canAddFiles }: { 
               <h2 id="sa-title">TIME Assistant</h2>
               <p>By Grandpa AI</p>
             </div>
-            {turns.length > 0 && <button type="button" className="sa-icon" onClick={() => setTurns([])} disabled={busy}>New chat</button>}
+            {turns.length > 0 && <button type="button" className="sa-icon" onClick={() => setTurns([])} disabled={busy}><span className="sa-new">New chat</span><span className="sa-new-icon" aria-hidden="true"><Icon name="plus" size={18} /></span></button>}
             <button type="button" className="sa-icon" onClick={close} aria-label="Close the assistant"><Icon name="close" size={18} /></button>
           </header>
           <div className="sa-log" ref={log} role="log" aria-live="polite">

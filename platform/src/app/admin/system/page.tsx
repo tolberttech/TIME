@@ -1,6 +1,8 @@
 import { clearFaultAction } from "@/app/system-actions";
 import { Intro } from "@/components/intro";
 import { Notices } from "@/components/notice";
+import { grandpaHealth } from "@/lib/assistant";
+import { lastRefusal } from "@/lib/assistant-alert";
 import { callsHealth } from "@/lib/livekit";
 import { pushHealth } from "@/lib/push";
 import { prisma } from "@/lib/db";
@@ -17,7 +19,7 @@ export default async function SystemHealth({ searchParams }: { searchParams: Pro
   const started = performance.now();
   await prisma.$queryRaw`SELECT 1`;
   const answer = Math.max(1, Math.round(performance.now() - started));
-  const [[database], [files], faults, calls, push] = await Promise.all([
+  const [[database], [files], faults, calls, push, grandpa, refused] = await Promise.all([
     prisma.$queryRaw<{ bytes: number }[]>`SELECT pg_database_size(current_database())::float8 AS bytes`,
     prisma.$queryRaw<{ photos: number; voices: number; bytes: number; month: number }[]>`
       SELECT count(*) FILTER (WHERE kind = 'photo')::int AS photos, count(*) FILTER (WHERE kind = 'voice')::int AS voices,
@@ -27,6 +29,8 @@ export default async function SystemHealth({ searchParams }: { searchParams: Pro
     prisma.appError.findMany({ orderBy: { lastAt: "desc" }, take: 50 }),
     callsHealth(),
     pushHealth(),
+    grandpaHealth(),
+    lastRefusal(),
   ]);
   return (
     <div className="stack lg">
@@ -43,6 +47,7 @@ export default async function SystemHealth({ searchParams }: { searchParams: Pro
       </div>
       <p className={calls === "failing" ? "notice error" : "muted small"}>{calls === "ok" ? "Calls: working inside TIME Learning (LiveKit)." : calls === "off" ? "Calls: opening in Jitsi Meet. To have them inside TIME Learning, add the three LiveKit keys to the host's settings." : "Calls: LiveKit did not accept the keys, or did not answer. Check LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET in the host's settings."}</p>
       <p className={push === "failing" ? "notice error" : "muted small"}>{push === "ok" ? "Ringing with the app closed: working (Firebase)." : push === "off" ? "Ringing with the app closed: not set up. Add the two Firebase settings to the host's settings." : "Ringing with the app closed: Firebase did not accept the settings. Check FIREBASE_APP_CONFIG and FIREBASE_SERVICE_ACCOUNT in the host's settings."}</p>
+      <p className={grandpa.state === "failing" || refused ? "notice error" : "muted small"}>{grandpa.state === "off" ? "Assistant: not set up. Add GRANDPA_API_KEY to the host's settings." : grandpa.state === "failing" ? "Assistant: Grandpa AI did not accept the key, or did not answer." : "Assistant: Grandpa AI accepts the key."}{grandpa.credit ? ` Credit left: ${grandpa.credit}.` : ""}{refused ? ` ${formatDateTime(refused.createdAt)}: ${refused.body}` : ""}</p>
       <p className="muted small">Compare the database size with the storage limit of your Neon plan.</p>
       <section className="stack" aria-labelledby="faults-h">
         <h2 id="faults-h">Problems</h2>
