@@ -87,6 +87,7 @@ Nobody is flagged in the first week of a class. Contact a flagged student early:
 
 ## Messages, class chat and the assistant
 
+- **TIME Lecturers** in **Messages** is the group chat of every lecturer. You are in it from the start.
 - **Voice and video calls:** in the class chat, tap the camera button at the top and choose **Voice call** or **Video call**. It rings for everyone in the class who has TIME Learning open, the others get a notification, and all of them see **Join** in the chat. Students join with their microphone off. **End class** closes the call; leaving on your own does not, unless you were the last one. For a call at a planned time, add a session instead. If the call opens in Jitsi Meet instead, calls inside TIME Learning are not switched on yet.
 - **Class chat** (the button on your class page, the class tabs and your home page) is a live chat room for your class. Use it for quick questions, reminders and encouragement. Hover over (or tap) a message to **Reply**, **Pin** it to the top of the room (one at a time) or **Remove** it; your own can be **edited** for 3 hours. Tap the people button at the top and tick **Only staff can write** to pause students, for example during an exam; untick it to reopen. Removing a message is recorded in the activity log. For questions whose answers others will look for later, the class discussion is better.
 

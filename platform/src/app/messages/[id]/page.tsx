@@ -16,9 +16,10 @@ import { livekitKeys } from "@/lib/livekit";
 import { prisma } from "@/lib/db";
 import { conversationName, MESSAGE_MAX } from "@/lib/message-rules";
 import { writableAmong } from "@/lib/messages";
-import { isBlockedBetween } from "@/lib/people";
+import { checkPlace } from "@/lib/groups";
+import { blockedBy, isBlockedBetween } from "@/lib/people";
 import { photoUrl } from "@/lib/people-rules";
-import { ROLE_LABEL, type Role } from "@/lib/permissions";
+import { can, ROLE_LABEL, type Role } from "@/lib/permissions";
 import { presenceFor } from "@/lib/presence";
 import { AWAY } from "@/lib/presence-rules";
 import { requireUser } from "@/lib/session";
@@ -28,6 +29,7 @@ export const metadata = { title: "Conversation" };
 export default async function Conversation({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
   const { id } = await params;
+  await checkPlace(id, user.id);
   const member = await prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId: id, userId: user.id } } });
   if (!member) notFound();
   if (member.unread) await prisma.conversationMember.update({ where: { conversationId_userId: { conversationId: id, userId: user.id } }, data: { unread: 0 } });
@@ -47,9 +49,12 @@ export default async function Conversation({ params, searchParams }: { params: P
   // Shown only to someone who may still write to them.
   const here = other && !blocked && (await writableAmong(user, [other.id])).has(other.id) ? (await presenceFor([other.id])).get(other.id) ?? AWAY : AWAY;
   const call = blocked ? null : await liveCall({ conversationId: id });
-  const messages: ChatMessage[] = [...c.messages].reverse().map((m) => ({
+  // In an official group, messages from someone the reader blocked are left out, as in class chats.
+  const hiddenFrom = c.managed ? await blockedBy(user.id) : new Set<string>();
+  const manager = c.managed && can(user.role, "groups.manage");
+  const messages: ChatMessage[] = [...c.messages].reverse().filter((m) => !m.authorId || !hiddenFrom.has(m.authorId)).map((m) => ({
     id: m.id, mine: m.authorId === user.id, authorId: m.authorId, author: m.author?.name ?? "A removed account",
-    photo: m.author ? photoUrl(m.author.id, m.author.photoAt) : null, body: m.body, edited: Boolean(m.editedAt), canEdit: m.authorId === user.id && !m.fileId && !blocked && canStillEdit(m.createdAt), file: m.file ? { id: m.file.id, kind: m.file.kind as MediaKind, seconds: m.file.seconds, wave: m.file.wave } : null, day: dayLabel(m.createdAt), time: clock(m.createdAt),
+    photo: m.author ? photoUrl(m.author.id, m.author.photoAt) : null, body: m.hiddenAt ? "This message was removed." : m.body, removed: Boolean(m.hiddenAt), edited: Boolean(m.editedAt) && !m.hiddenAt, canEdit: !m.hiddenAt && m.authorId === user.id && !m.fileId && !blocked && canStillEdit(m.createdAt), file: m.file && !m.hiddenAt ? { id: m.file.id, kind: m.file.kind as MediaKind, seconds: m.file.seconds, wave: m.file.wave } : null, day: dayLabel(m.createdAt), time: clock(m.createdAt),
   }));
   return (
     <div className="chat-screen">
@@ -61,7 +66,8 @@ export default async function Conversation({ params, searchParams }: { params: P
         detail={c.title ? `${c.members.length} people` : others.map((o) => ROLE_LABEL[o.role as Role]).join(", ")}
         status={here}
       >
-        {!blocked && others.length > 0 && <CallButton inside={Boolean(livekitKeys())} initial={call} start={startChatCallAction.bind(null, id)} title={other ? `Call ${other.name}` : "Call this group"} who={other ? "They get a notification, and can join from this chat." : "Everyone in this group gets a notification and can join."} />}
+        {manager && <Link className="btn ghost sm" href={`/messages/groups/${id}`}>Manage</Link>}
+        {!blocked && others.length > 0 && !(c.managed && user.role === "STUDENT") && <CallButton inside={Boolean(livekitKeys())} initial={call} start={startChatCallAction.bind(null, id)} title={other ? `Call ${other.name}` : "Call this group"} who={other ? "They get a notification, and can join from this chat." : "Everyone in this group gets a notification and can join."} />}
         {c.title && (
           <details className="members">
             <summary>Who is here</summary>
@@ -71,7 +77,7 @@ export default async function Conversation({ params, searchParams }: { params: P
       </ChatHead>
       <CallBanner me={user.id} initial={call} mayEnd={Boolean(c.directKey)} end={endChatCallAction.bind(null, id)} />
       <Notices params={await searchParams} />
-      <Chat key={id} userId={user.id} conversationId={id} group={!other} blocked={blocked} messages={messages} max={MESSAGE_MAX} />
+      <Chat key={id} userId={user.id} conversationId={id} group={!other} blocked={blocked} closed={c.locked && user.role === "STUDENT"} mayRemove={manager} messages={messages} max={MESSAGE_MAX} />
     </div>
   );
 }

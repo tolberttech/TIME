@@ -45,7 +45,7 @@ export async function editInCommunity(userId: string, messageId: string, body: u
 
 export async function editInConversation(userId: string, messageId: string, body: unknown): Promise<ChatResult> {
   const msg = await prisma.conversationMessage.findFirst({
-    where: { id: String(messageId), conversation: { members: { some: { userId } } } },
+    where: { id: String(messageId), hiddenAt: null, conversation: { members: { some: { userId } } } },
     include: { conversation: { select: { directKey: true, members: { select: { userId: true } } } } },
   });
   const ok = check(userId, msg, body, MESSAGE_MAX);

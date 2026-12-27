@@ -8,6 +8,8 @@ import { communityUnread } from "@/lib/community";
 import { prisma } from "@/lib/db";
 import { conversationName, directKey } from "@/lib/message-rules";
 import { contactsFor } from "@/lib/messages";
+import { syncGroups } from "@/lib/groups";
+import { can } from "@/lib/permissions";
 import { photoUrl } from "@/lib/people-rules";
 import { requireUser } from "@/lib/session";
 
@@ -17,13 +19,14 @@ const short = (text: string) => text.replace(/\s+/g, " ").slice(0, 140);
 
 export default async function Messages({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
+  await syncGroups(user.id);
   const [rooms, community, lastCommunity, contacts, rows] = await Promise.all([
     myRooms(user),
     communityUnread(user.id),
     prisma.communityMessage.findFirst({ where: { hiddenAt: null }, orderBy: { createdAt: "desc" }, include: { author: { select: { id: true, name: true } } } }),
     contactsFor(user),
     prisma.conversationMember.findMany({
-      where: { userId: user.id, conversation: { messages: { some: {} } } },
+      where: { userId: user.id, conversation: { OR: [{ messages: { some: {} } }, { managed: true }] } },
       orderBy: { conversation: { lastAt: "desc" } },
       take: 100,
       include: {
@@ -66,7 +69,7 @@ export default async function Messages({ searchParams }: { searchParams: Promise
         ...(!c.title && c._count.members === 2 && first ? { online: byId.get(first.id)?.online, seen: byId.get(first.id)?.seen } : {}),
         key: c.id, href: `/messages/${c.id}#latest`, unread, group: Boolean(c.title), name: conversationName(c.title, c.members.map((m) => m.user.name), c._count.members),
         photo: first && !c.title ? photoUrl(first.id, first.photoAt) : null, icon: c.title || !first ? "users" : undefined,
-        preview: last ? `${who}: ${short(last.body)}` : "",
+        preview: last ? (last.hiddenAt ? "A message was removed" : `${who}: ${short(last.body)}`) : c.managed ? `${c._count.members} people · No messages yet` : "",
         ...when(last?.createdAt),
       };
     }),
@@ -76,7 +79,10 @@ export default async function Messages({ searchParams }: { searchParams: Promise
     <div className="stack messages-page" style={{ maxWidth: 720 }}>
       <div className="row between">
         <h1>Messages</h1>
-        <Link className="btn sm" href="/messages/new"><Icon name="plus" size={18} />New message</Link>
+        <span className="row">
+          {can(user.role, "groups.manage") && <Link className="btn ghost sm" href="/messages/groups"><Icon name="users" size={18} />Group chats</Link>}
+          <Link className="btn sm" href="/messages/new"><Icon name="plus" size={18} />New message</Link>
+        </span>
       </div>
       <Notices params={await searchParams} />
       <Inbox chats={chats} people={people} empty={user.role === "STUDENT" ? "Tap a photo to chat with a classmate, your lecturer or the TIME office." : "Tap a photo to chat with a student or a colleague."} />
