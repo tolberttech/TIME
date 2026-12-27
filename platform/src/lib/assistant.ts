@@ -166,9 +166,10 @@ export function cleanAnswer(text: unknown, max = 1500): string | null {
 
 // busy: too many questions at once, a short wait helps. account: Grandpa AI refuses TIME's account (its credit
 // or spending limit is used up, or the key no longer works), so waiting does not help.
-export type GrandpaResult = { answer: string; raw: string; cost: number } | { reason: "off" | "busy" | "unavailable" } | { reason: "account"; code: string };
+export type GrandpaResult = { answer: string; raw: string; cost: number } | { reason: "off" | "unavailable" } | { reason: "busy" | "account"; code: string };
 
 export function refusal(status: number, code: string): "busy" | "account" | "unavailable" {
+  if (/day|daily|today/i.test(code)) return "account";
   if (status === 429 && /rate|minute|second|too_many|concurren/i.test(code)) return "busy";
   return [401, 402, 403, 429].includes(status) ? "account" : "unavailable";
 }
@@ -235,8 +236,10 @@ export async function askGrandpa(messages: ChatMessage[], { maxTokens = 400, max
       const code = String(data?.error?.code ?? res.status).slice(0, 60);
       // The error code (never the key) goes to the server log, to tell "credit used up" from an outage.
       console.error("Grandpa AI:", res.status, data?.error?.code ?? "");
-      const reason = refusal(res.status, code);
-      return reason === "account" ? { reason, code } : { reason };
+      // Still refused after a second try, with none of today's questions left: a short wait does not help.
+      const usedUp = res.status === 429 && res.headers.get("x-ratelimit-remaining-today") === "0";
+      const reason = usedUp ? "account" : refusal(res.status, code);
+      return reason === "account" ? { reason, code: usedUp ? `${code} (no questions left today)` : code } : reason === "busy" ? { reason, code } : { reason };
     }
     const answer = cleanAnswer(data?.choices?.[0]?.message?.content, maxChars);
     return answer ? { answer, raw: String(data.choices[0].message.content), cost: costOf(res) } : { reason: "unavailable" };

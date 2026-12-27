@@ -90,7 +90,7 @@ export async function POST(request: Request) {
     messagesFor(parsed.data, await websiteData<Facts>("assistant.json"), await websiteData<Knowledge>("assistant-knowledge.json")),
   );
   if ("answer" in result) return reply(origin, 200, { answer: result.answer });
-  if (result.reason === "account") await alertAccount(result.code);
+  if ("code" in result) await alertAccount(result.code);
   // The website says the same kind words for both.
   return reply(origin, 502, { reason: result.reason === "busy" || result.reason === "account" ? "busy" : "unavailable" });
 }
