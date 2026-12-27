@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { completeLessonAction } from "@/app/learning-actions";
+import { LearnNav } from "@/components/class-front";
 import { Icon } from "@/components/icons";
 import { KindPill, LessonBody } from "@/components/learning";
 import { LessonFiles } from "@/components/lesson-files";
@@ -32,6 +33,7 @@ export default async function LessonPage({ params, searchParams }: { params: Pro
     <article className="stack lg">
       <div className="stack">
         <p className="small"><Link href={`/learn/${classId}`}>{cls.course.title}</Link> · {lesson.module.title}</p>
+        {enrolment.status === "ACTIVE" && <LearnNav classId={classId} />}
         <header className="lesson-head">
           <p className="eyebrow">Lesson {position} of {all.length}</p>
           <h1>{lesson.title}</h1>

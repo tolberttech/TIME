@@ -6,6 +6,7 @@ import { generateKeyPairSync, randomUUID, verify } from "node:crypto";
 import { createServer } from "node:http";
 import { networkInterfaces } from "node:os";
 import { after, before, test } from "node:test";
+import { RoomServiceClient } from "livekit-server-sdk";
 import { ADMIN, as, DESK, PEOPLE, setUpClass, submit, testDb, URL_BASE, useApp } from "./helpers.mjs";
 
 const server = process.env.LIVEKIT_SERVER;
@@ -112,7 +113,7 @@ test("a class call: students join quietly, others are kept out, and staff end it
   await receiving(ama, "video");
   await receiving(ama, "audio");
   assert.equal(await ama.locator('button[title="Turn microphone on"]').count(), 1, "a student joins with the microphone off");
-  assert.equal(await ama.locator('button:has-text("End for everyone")').count(), 0);
+  assert.equal(await ama.locator('button:has-text("End class")').count(), 0);
   // Ben joins from the chat instead.
   await ben.goto(`${URL_BASE}/classroom/${classId}`);
   await ben.click('.room-call a:has-text("Join")');
@@ -128,12 +129,12 @@ test("a class call: students join quietly, others are kept out, and staff end it
   await rita.locator('h1:has-text("This call is over")').waitFor();
 
   // A student leaving does not end it; the lecturer ending it does.
-  await ben.click('button[title="Leave call"]');
-  await ben.waitForURL(/\/classroom\//);
+  await ben.click('button[title="Leave class"]');
+  await ben.waitForURL(/\/learn\//);
   await leo.waitForFunction(() => document.querySelectorAll(".call-people li").length === 2);
   assert.equal(await open(), 1);
-  await leo.click('button:has-text("End for everyone")');
-  await ama.locator('.call-over:has-text("The call has ended")').waitFor();
+  await leo.click('button:has-text("End class")');
+  await ama.locator('.call-over:has-text("The class has ended")').waitFor();
   assert.equal(await open(), 0);
   assert.deepEqual([...leo.problems, ...ama.problems, ...ben.problems], []);
 
@@ -253,6 +254,12 @@ test("a phone is told of new messages with the app closed, without names or word
   assert.ok((await write(ben, amaId, "To an old app")).ok());
   // Ama's last call was left by closing the page, less than a minute ago: calling again rings all the same.
   assert.equal(await open(), 1);
+  // LiveKit has seen her leave, and it is more than the five seconds in which a second press means the same call.
+  const [{ room }] = await testDb('SELECT room FROM class_call WHERE "endedAt" IS NULL');
+  const rooms = new RoomServiceClient("http://localhost:7880", "devkey", "secret");
+  const gone = async () => (await rooms.listParticipants(room).catch(() => [])).length === 0;
+  for (let i = 0; i < 100 && !(await gone()); i++) await new Promise((r) => { setTimeout(r, 200); });
+  await testDb(`UPDATE class_call SET "startedAt" = least("startedAt", now() at time zone 'utc' - interval '6 seconds') WHERE "endedAt" IS NULL`);
   await ama.goto(`${URL_BASE}/people/${benId}`);
   await ama.click('button:has-text("Voice call")');
   await pushed("call", "bens-new-phone-0123456789");
@@ -281,4 +288,84 @@ test("a phone is told when a class is added or cancelled, so its reminders are r
   await pushed("times", "amas-phone-13-0123456789");
   assert.deepEqual(pushes.filter((p) => p.token.startsWith("bens")), [], "an older app is not sent what it does not know");
   for (const p of [ama, ben, leo]) await p.context().close();
+});
+
+test("a live class is held in the classroom: the board, raised hands, the chat and who came", { skip }, async () => {
+  const [{ courseId }] = await testDb('SELECT "courseId" FROM course_class WHERE id = $1', [classId]);
+  await testDb(`INSERT INTO module (id, "courseId", title, sort) VALUES ('bm', $1, 'Week 1: Getting started', 1)`, [courseId]);
+  await testDb(`INSERT INTO lesson (id, "moduleId", title, kind, body, status, sort, minutes, "publishedAt", "updatedAt") VALUES ('b1', 'bm', 'What is bookkeeping?', 'ONLINE', $1, 'PUBLISHED', 1, 25, now(), now()), ('b2', 'bm', 'The cash book', 'ONLINE', 'Write the date, then the amount.', 'PUBLISHED', 2, 25, now(), now()), ('b3', 'bm', 'Not ready yet', 'ONLINE', 'Draft words', 'DRAFT', 3, 25, null, now())`, ["Every business needs to know **where its money goes**.\n\n- Record every sale\n- Record every expense\n- Check the cash at the end of each day"]);
+  await testDb(`UPDATE class_call SET "endedAt" = now(), "startedAt" = "startedAt" - interval '5 hours'`);
+  const leo = await as(ctx, PEOPLE.lecturer, DESK), ama = await as(ctx, PEOPLE.ama), ben = await as(ctx, PEOPLE.ben);
+
+  // An online session needs no meeting link: it is held here.
+  await leo.goto(`${URL_BASE}/teach/${classId}/sessions`);
+  await leo.fill("#s-title", "Week 1 live class");
+  await leo.fill("#s-when", new Date(Date.now() + 5 * 60 * 1000).toISOString().slice(0, 16));
+  await leo.click('button:has-text("Add session")');
+  await leo.locator(".notice.ok").waitFor();
+  const [{ id: sessionId }] = await testDb(`SELECT id FROM class_session WHERE title = 'Week 1 live class' AND "meetingUrl" IS NULL`);
+
+  // Before the class: the front board says when it is, and a class without a meeting link opens here.
+  await ama.goto(`${URL_BASE}/learn/${classId}`);
+  await ama.locator('.front-board:has-text("Next class: Week 1 live class"):has-text("opens here when your lecturer starts")').waitFor();
+  assert.match(await ama.locator(".desks").innerText(), /Leo[\s\S]*Lecturer[\s\S]*You[\s\S]*Ben/);
+  assert.equal(await ama.locator('button:has-text("Start class")').count(), 0);
+  await shot(ama, "front-student");
+  await leo.goto(`${URL_BASE}/teach/${classId}`);
+  await shot(leo, "front-staff");
+  await leo.click('.front-board button:has-text("Start class")');
+  await leo.waitForURL(/\/call\//);
+  const callId = leo.url().split("/").pop();
+  await leo.locator('.chalk:has-text("The board is empty")').waitFor();
+  await ama.reload();
+  await ama.click('.front-board a:has-text("Enter the classroom")');
+  await ama.locator('.chalk:has-text("Welcome to class")').waitFor();
+  await receiving(ama, "audio");
+  await ben.goto(`${URL_BASE}/call/${callId}`);
+  await leo.locator(".call-people li").nth(2).waitFor();
+
+  // The lecturer's board reaches the students while the call goes on. Drafts are not offered.
+  assert.doesNotMatch(await leo.locator("#board-lesson").innerText(), /Not ready yet/);
+  await leo.selectOption("#board-lesson", "b1");
+  await ama.locator('.chalk h2:has-text("What is bookkeeping?")').waitFor();
+  await leo.fill("#board-note", "Today: bring your cash book");
+  await leo.click('.board-tools button:has-text("Write")');
+  await ama.locator('.chalk-note:has-text("bring your cash book")').waitFor();
+  assert.equal(await ama.locator(".board-tools").count(), 0, "students do not write on the board");
+
+  // Hands go up for all to see; the lecturer lowers one.
+  await ama.click('button[title="Raise your hand"]');
+  await leo.locator('button.hand[title="Lower Ama Kollie\'s hand"]').waitFor();
+  await ben.locator(".call-people .hand").waitFor();
+  await shot(leo, "live-staff");
+  await shot(ama, "live-student");
+  await ama.click("#tab-people");
+  await shot(ama, "live-people");
+  await leo.click("button.hand");
+  await ama.locator('button[title="Raise your hand"]').waitFor();
+
+  // The class chat is part of the room, and the call goes on meanwhile.
+  await ama.click("#tab-chat");
+  await ama.fill("#chat-input", "Is the exercise due on Friday?");
+  await ama.press("#chat-input", "Enter");
+  await leo.click("#tab-chat");
+  await leo.locator('.class-chat:has-text("Is the exercise due on Friday?")').waitFor();
+  await shot(leo, "live-staff-chat");
+  await shot(ama, "live-chat");
+  await leo.click('.board-tools button:has-text("Next lesson")');
+  await ama.click("#tab-board");
+  await ama.locator('.chalk h2:has-text("The cash book")').waitFor();
+  await receiving(ama, "audio");
+  await leo.click('.board-tools button:has-text("Wipe")');
+  await ama.locator(".chalk-note").waitFor({ state: "detached" });
+
+  // Attendance: those who came are ready to be marked present, and nothing is saved until the lecturer does.
+  await leo.click('button:has-text("End class")');
+  await ama.locator('.call-over:has-text("The class has ended")').waitFor();
+  await leo.waitForURL(/\/teach\//);
+  await leo.goto(`${URL_BASE}/teach/${classId}/sessions/${sessionId}`);
+  assert.equal(await leo.locator('input[value="PRESENT"]:checked').count(), 2);
+  assert.equal((await testDb('SELECT count(*)::int AS n FROM attendance WHERE "sessionId" = $1', [sessionId]))[0].n, 0);
+  assert.deepEqual([...leo.problems, ...ama.problems, ...ben.problems], []);
+  for (const p of [leo, ama, ben]) await p.context().close();
 });

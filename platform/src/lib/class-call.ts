@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { CALL_HOURS, callUrl, RING_SECONDS, type LiveCall } from "@/lib/call-rules";
-import { chatPlace, myRoomIds, roomHref, roomMembers } from "@/lib/class-chat";
+import { chatPlace, myRoomIds, roomMembers } from "@/lib/class-chat";
 import { prisma } from "@/lib/db";
 import { closeRoom, livekitKeys, whoIsIn } from "@/lib/livekit";
 import { conversationName } from "@/lib/message-rules";
@@ -50,7 +50,7 @@ export async function clearEmptyCall(place: CallPlace, callerId: string) {
 export type CallPerson = { id: string; name: string; photo: string | null };
 export type OpenCall = {
   id: string; room: string; kind: "VOICE" | "VIDEO"; startedById: string | null;
-  // The chat it belongs to, to go back to.
+  // Where it belongs, to go back to: the chat, or the class page.
   href: string; title: string;
   // Between two people: when one leaves, it is over.
   direct: boolean;
@@ -58,6 +58,9 @@ export type OpenCall = {
   mayEnd: boolean;
   // Students join a class call with their microphone off.
   quiet: boolean;
+  // Set for the call of a class: it is held in the classroom, with its board and chat.
+  classId: string | null;
+  teachers: string[];
   people: CallPerson[];
 };
 
@@ -81,14 +84,14 @@ export async function openCall(user: CurrentUser, id: string): Promise<OpenCall 
     // Administrators may join any class's call without being in its lists.
     const admins = await prisma.user.findMany({ where: { role: "ADMIN" }, select: face });
     const people = new Map([...admins, ...call.class.staff.map((s) => s.user), ...call.class.enrolments.map((e) => e.user)].map((u) => [u.id, toPerson(u)]));
-    return { ...base, href: roomHref(call.class.id), title: `${call.class.course.title} class`, direct: false, mayEnd: Boolean(place.staff), quiet: !place.staff, people: [...people.values()] };
+    return { ...base, href: place.staff ? `/teach/${call.class.id}` : `/learn/${call.class.id}`, title: `${call.class.course.title} class`, direct: false, mayEnd: Boolean(place.staff), quiet: !place.staff, classId: call.class.id, teachers: call.class.staff.map((s) => s.userId), people: [...people.values()] };
   }
   const c = call.conversation;
   if (!c || !c.members.some((m) => m.userId === user.id)) return null;
   const others = c.members.filter((m) => m.userId !== user.id);
   const direct = Boolean(c.directKey);
   if (direct && others[0] && (await isBlockedBetween(user.id, others[0].userId))) return null;
-  return { ...base, href: `/messages/${c.id}`, title: conversationName(c.title, others.map((m) => m.user.name), c.members.length), direct, mayEnd: direct || call.startedById === user.id, quiet: false, people: c.members.map((m) => toPerson(m.user)) };
+  return { ...base, href: `/messages/${c.id}`, title: conversationName(c.title, others.map((m) => m.user.name), c.members.length), direct, mayEnd: direct || call.startedById === user.id, quiet: false, classId: null, teachers: [], people: c.members.map((m) => toPerson(m.user)) };
 }
 
 export type Ring = { id: string; kind: "VOICE" | "VIDEO"; from: string; photo: string | null; where: string | null; direct: boolean };

@@ -237,7 +237,8 @@ test("the lecturer schedules a session, takes attendance and posts an announceme
   const text = await student.locator("main").innerText();
   assert.match(text, /Attendance: 100% of sessions/);
   assert.match(text, /Welcome to QuickBooks[\s\S]*Leo Lecturer/);
-  assert.equal(await student.locator('a:has-text("Join")').getAttribute("href"), "https://meet.jit.si/time-quickbooks-week1");
+  // On the board, and in the list of sessions.
+  assert.deepEqual(await student.locator('a:has-text("Join")').evaluateAll((all) => all.map((a) => a.getAttribute("href"))), Array(2).fill("https://meet.jit.si/time-quickbooks-week1"));
   await student.context().close();
 });
 

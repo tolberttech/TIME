@@ -64,7 +64,7 @@ test("an announcement and a newly opened assessment reach every student in the c
 test("the class discussion is for the class only; the lecturer can remove a post", async () => {
   const student = await as(ctx, ama);
   await student.goto(`${URL_BASE}/learn/${classId}`);
-  await student.click('a:has-text("Class discussion")');
+  await student.click('nav[aria-label="Classroom"] a:has-text("Discussion")');
   await student.waitForURL(`**/discussion/${classId}`);
   await student.fill("#new-post", "Is a cash book the same as a ledger?");
   await submit(student, 'button:has-text("Post question")');

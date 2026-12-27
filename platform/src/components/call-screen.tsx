@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DisconnectReason, LocalVideoTrack, Room, RoomEvent, Track, VideoPresets, type Participant, type VideoTrack } from "livekit-client";
+import { lowerHandAction } from "@/app/live-class-actions";
 import { endOpenCallAction, joinCallAction, leaveCallAction } from "@/app/call-actions";
 import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icons";
@@ -28,13 +29,19 @@ function Picture({ track, mirror }: { track: VideoTrack; mirror: boolean }) {
   return <video ref={el} autoPlay playsInline muted className={mirror ? "mirror" : undefined} />;
 }
 
-export function CallScreen({ me, call }: { me: string; call: Omit<OpenCall, "room"> }) {
+// A live class also has its board, the staff's tools for it, and the class chat.
+type Classroom = { board: React.ReactNode; tools: React.ReactNode; chat: React.ReactNode };
+type View = "board" | "people" | "chat";
+const handOf = (p: Participant) => Number(p.attributes.hand) || 0;
+
+export function CallScreen({ me, call, classroom }: { me: string; call: Omit<OpenCall, "room">; classroom?: Classroom }) {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>("joining");
   const [ending, setEnding] = useState("The call has ended.");
   const [problem, setProblem] = useState<string | null>(null);
   const [silent, setSilent] = useState(false);
   const [answered, setAnswered] = useState(false);
+  const [view, setView] = useState<View>("board");
   const [seconds, setSeconds] = useState(0);
   const [busy, setBusy] = useState(false);
   // Counts the changes in the call, so the screen is drawn again after each.
@@ -84,6 +91,9 @@ export function CallScreen({ me, call }: { me: string; call: Omit<OpenCall, "roo
     });
     r.on(RoomEvent.TrackUnsubscribed, (track) => { if (track.kind === Track.Kind.Audio) track.detach().forEach((el) => el.remove()); changed(); });
     for (const e of [RoomEvent.TrackMuted, RoomEvent.TrackUnmuted, RoomEvent.LocalTrackPublished, RoomEvent.LocalTrackUnpublished, RoomEvent.ActiveSpeakersChanged] as const) r.on(e, changed);
+    r.on(RoomEvent.ParticipantAttributesChanged, changed);
+    // The lecturer changed the board: the page fetches it again, and the call goes on.
+    r.on(RoomEvent.RoomMetadataChanged, () => router.refresh());
     r.on(RoomEvent.ParticipantConnected, arrived);
     r.on(RoomEvent.ParticipantDisconnected, () => {
       changed();
@@ -91,11 +101,11 @@ export function CallScreen({ me, call }: { me: string; call: Omit<OpenCall, "roo
     });
     r.on(RoomEvent.AudioPlaybackStatusChanged, () => setSilent(!r.canPlaybackAudio));
     r.on(RoomEvent.Reconnecting, () => setStage("back"));
-    r.on(RoomEvent.Reconnected, () => setStage("on"));
+    r.on(RoomEvent.Reconnected, () => { setStage("on"); if (call.classId) router.refresh(); });
     r.on(RoomEvent.Disconnected, (reason) => {
       if (left) return;
       finish(reason === DisconnectReason.DUPLICATE_IDENTITY ? "You joined this call on another device."
-        : reason === DisconnectReason.ROOM_DELETED ? (call.direct && !met.current ? "They could not take your call." : "The call has ended.")
+        : reason === DisconnectReason.ROOM_DELETED ? (call.direct && !met.current ? "They could not take your call." : call.classId ? "The class has ended." : "The call has ended.")
           : "Your connection was lost.");
     });
     (async () => {
@@ -117,7 +127,7 @@ export function CallScreen({ me, call }: { me: string; call: Omit<OpenCall, "roo
       }
     })();
     return () => { left = true; void r.disconnect(); };
-  }, [call.id, call.direct, call.kind, call.quiet, finish, turnOn]);
+  }, [call.id, call.classId, call.direct, call.kind, call.quiet, finish, router, turnOn]);
 
   const on = stage === "on" || stage === "back";
   useEffect(() => {
@@ -168,30 +178,52 @@ export function CallScreen({ me, call }: { me: string; call: Omit<OpenCall, "roo
       <div className="call-screen call-over" role="alertdialog" aria-label={CALL_LABEL[call.kind]}>
         <h1>{ending}</h1>
         {seconds > 0 && answered && <p>{clock(seconds)}</p>}
-        <a className="btn" href={call.href}>Back to the chat</a>
+        <a className="btn" href={call.href}>{call.classId ? "Back to the classroom" : "Back to the chat"}</a>
       </div>
     );
   }
 
-  const list: Participant[] = room ? [room.localParticipant, ...room.remoteParticipants.values()] : [];
+  const teacher = (p: Participant) => call.teachers.includes(p.identity);
+  // In a class the staff come first, then raised hands in the order they went up.
+  const rank = (p: Participant) => (teacher(p) ? 0 : handOf(p) ? 1 : p.identity === me ? 2 : 3);
+  const everyone: Participant[] = room ? [room.localParticipant, ...room.remoteParticipants.values()] : [];
+  const list = classroom ? [...everyone].sort((a, b) => rank(a) - rank(b) || handOf(a) - handOf(b)) : everyone;
+  const hands = classroom ? list.filter((p) => handOf(p) && !teacher(p)).length : 0;
+  const myHand = Boolean(room && handOf(room.localParticipant));
+  async function raise(up: boolean) {
+    await room?.localParticipant.setAttributes({ hand: up ? String(Date.now()) : "" }).catch(() => setProblem("Your hand could not be raised. Check your connection and try again."));
+    setTick((n) => n + 1);
+  }
   const speaking = new Set(room?.activeSpeakers.map((p) => p.identity));
   const picture = (p: Participant) => { const pub = p.getTrackPublication(Track.Source.Camera); return pub && !pub.isMuted ? pub.videoTrack : undefined; };
   const micOn = Boolean(room?.localParticipant.isMicrophoneEnabled), cameraOn = Boolean(room?.localParticipant.isCameraEnabled);
   const other = call.direct ? call.people.find((p) => p.id !== me) : undefined;
   return (
-    <section className={`call-screen ${call.direct ? "direct" : ""}`} aria-label={CALL_LABEL[call.kind]}>
+    <section className={`call-screen ${call.direct ? "direct" : ""} ${classroom ? `classroom view-${view}` : ""}`} aria-label={classroom ? "Live class" : CALL_LABEL[call.kind]}>
       <header>
         <h1>{call.title}</h1>
-        <p role="status">{stage === "joining" ? "Connecting…" : stage === "back" ? "Weak connection. Trying again…" : waiting ? "Calling…" : `${call.direct ? "" : `${list.length} in the call · `}${clock(seconds)}`}</p>
+        <p role="status">{stage === "joining" ? "Connecting…" : stage === "back" ? "Weak connection. Trying again…" : waiting ? "Calling…" : `${call.direct ? "" : `${list.length} in the ${classroom ? "class" : "call"} · `}${clock(seconds)}`}</p>
       </header>
       {waiting && other && <div className="call-waiting"><Avatar name={other.name} photo={other.photo} size={120} /></div>}
+      {classroom && (
+        <div className="class-tabs" role="tablist" aria-label="Live class">
+          {([["board", "Board"], ["people", `Class${hands ? ` · ${hands} ✋` : ""}`], ["chat", "Chat"]] as const).map(([v, label]) => (
+            <button key={v} type="button" role="tab" id={`tab-${v}`} aria-selected={view === v} onClick={() => setView(v)}>{label}{v === "people" && hands ? <span className="skip"> {hands === 1 ? "hand" : "hands"} raised</span> : null}</button>
+          ))}
+        </div>
+      )}
+      {classroom && <div className="class-board">{classroom.board}{classroom.tools}</div>}
+      {classroom && view === "chat" && <div className="class-chat chat-screen">{classroom.chat}</div>}
       <ul className={`call-people n${Math.min(list.length, 3)}`} aria-label="In the call">
         {list.map((p) => {
           const person = who(p.identity), track = picture(p), mine = p.identity === me;
           return (
-            <li key={p.identity} className={`${speaking.has(p.identity) ? "speaking" : ""} ${mine ? "mine" : ""} ${track ? "seen" : ""}`}>
+            <li key={p.identity} className={`${speaking.has(p.identity) ? "speaking" : ""} ${mine ? "mine" : ""} ${track ? "seen" : ""} ${classroom && teacher(p) ? "teacher" : ""}`}>
               {track ? <Picture track={track} mirror={mine && track.mediaStreamTrack.getSettings().facingMode !== "environment"} /> : <Avatar name={person.name} photo={person.photo} size={84} />}
-              <span className="call-name">{!p.isMicrophoneEnabled && <Icon name="micoff" size={14} />}{mine ? "You" : person.name}{!p.isMicrophoneEnabled && <span className="skip"> (microphone off)</span>}</span>
+              {classroom && !teacher(p) && handOf(p) > 0 && (call.mayEnd && !mine
+                ? <button type="button" className="hand" title={`Lower ${person.name}'s hand`} onClick={() => void lowerHandAction(call.id, p.identity)}>✋</button>
+                : <span className="hand"><span aria-hidden="true">✋</span><span className="skip">Hand raised</span></span>)}
+              <span className="call-name">{!p.isMicrophoneEnabled && <Icon name="micoff" size={14} />}{mine ? "You" : person.name}{classroom && teacher(p) && <span className="call-role">Teacher</span>}{!p.isMicrophoneEnabled && <span className="skip"> (microphone off)</span>}</span>
             </li>
           );
         })}
@@ -206,8 +238,9 @@ export function CallScreen({ me, call }: { me: string; call: Omit<OpenCall, "roo
         <button type="button" className={`call-btn ${micOn ? "" : "off"}`} disabled={!room} aria-pressed={micOn} title={micOn ? "Turn microphone off" : "Turn microphone on"} onClick={() => room && void turnOn(room, "mic", !micOn)}><Icon name={micOn ? "mic" : "micoff"} size={24} /></button>
         <button type="button" className={`call-btn ${cameraOn ? "" : "off"}`} disabled={!room} aria-pressed={cameraOn} title={cameraOn ? "Turn camera off" : "Turn camera on"} onClick={() => room && void turnOn(room, "camera", !cameraOn)}><Icon name={cameraOn ? "video" : "videooff"} size={24} /></button>
         {cameraOn && <button type="button" className="call-btn" title="Use the other camera" onClick={() => void turnCamera()}><Icon name="turn" size={24} /></button>}
-        <button type="button" className="call-btn end" disabled={busy} title={call.direct ? "End call" : "Leave call"} onClick={() => void hangUp(false)}><Icon name="phone" size={24} /></button>
-        {call.mayEnd && !call.direct && <button type="button" className="btn danger sm" disabled={busy} onClick={() => void hangUp(true)}>End for everyone</button>}
+        {classroom && call.quiet && <button type="button" className={`call-btn hand-btn ${myHand ? "up" : ""}`} disabled={!room} aria-pressed={myHand} title={myHand ? "Lower your hand" : "Raise your hand"} onClick={() => void raise(!myHand)}><span aria-hidden="true">✋</span></button>}
+        <button type="button" className="call-btn end" disabled={busy} title={call.direct ? "End call" : classroom ? "Leave class" : "Leave call"} onClick={() => void hangUp(false)}><Icon name="phone" size={24} /></button>
+        {call.mayEnd && !call.direct && <button type="button" className="btn danger sm" disabled={busy} onClick={() => void hangUp(true)}>{classroom ? "End class" : "End for everyone"}</button>}
       </div>
       <div ref={sound} hidden />
     </section>

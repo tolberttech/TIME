@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { hidePostAction, postAction } from "@/app/community-actions";
+import { LearnNav } from "@/components/class-front";
 import { Notices } from "@/components/notice";
 import { classLabel } from "@/lib/academics";
 import { classAccess } from "@/lib/class-access";
@@ -39,6 +40,7 @@ export default async function Discussion({ params, searchParams }: { params: Pro
         <p className="small"><Link href={access ? `/teach/${classId}` : `/learn/${classId}`}>{cls.course.title}</Link></p>
         <h1>Class discussion</h1>
         <p className="muted">{classLabel(cls)}. Ask a question about the course, or help a classmate. Everyone in the class can read what you write.</p>
+        {!access && <LearnNav classId={classId} />}
         <Notices params={await searchParams} />
       </div>
       <form className="card form" action={postAction}>

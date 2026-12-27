@@ -7,7 +7,7 @@ import { audit } from "@/lib/audit";
 import { CALL_LABEL, isCallKind, type CallKind, type LiveCall } from "@/lib/call-rules";
 import { classLabel } from "@/lib/academics";
 import { clearEmptyCall, declineCall, endCalls, liveCall, newRoom, openCall } from "@/lib/class-call";
-import { callPass, whoIsIn } from "@/lib/livekit";
+import { callPass, livekitKeys, whoIsIn } from "@/lib/livekit";
 import { chatPlace, roomHref, roomMembers } from "@/lib/class-chat";
 import { prisma } from "@/lib/db";
 import { notify } from "@/lib/notify";
@@ -38,7 +38,7 @@ export async function startCallAction(classId: string, kind: CallKind): Promise<
     await tx.$queryRaw`SELECT id FROM course_class WHERE id = ${classId} FOR UPDATE`;
     if (await liveCall({ classId }, tx)) return false;
     await tx.classCall.create({ data: { classId, kind, startedById: user.id, room: newRoom() } });
-    await tx.classChatMessage.create({ data: { classId, authorId: user.id, body: `Started a ${CALL_LABEL[kind].toLowerCase()}. Tap Join at the top of this chat.` } });
+    await tx.classChatMessage.create({ data: { classId, authorId: user.id, body: livekitKeys() ? "The class has started. Tap Join at the top of this chat." : `Started a ${CALL_LABEL[kind].toLowerCase()}. Tap Join at the top of this chat.` } });
     return true;
   });
   if (started) {
@@ -117,6 +117,8 @@ export async function joinCallAction(callId: string): Promise<{ url: string; tok
   const user = await getCurrentUser();
   const call = user && (await openCall(user, String(callId)));
   if (!call) return { error: "This call is over." };
+  // Who came to a live class, to help take attendance.
+  if (call.classId) await prisma.classCallJoin.createMany({ data: [{ callId: call.id, userId: user.id }], skipDuplicates: true });
   // Their other phones stop ringing.
   if (user.id !== call.startedById) after(() => ringPhones([user.id], { type: "answered", id: call.id }));
   return (await callPass(call.room, user.id)) ?? { error: "Calls are not set up yet." };
@@ -126,8 +128,8 @@ export async function endOpenCallAction(callId: string): Promise<void> {
   const user = await getCurrentUser();
   const call = user && (await openCall(user, String(callId)));
   if (!user || !call?.mayEnd) return;
-  if ((await endCalls({ id: call.id })) && call.href.startsWith("/classroom/")) {
-    await audit({ actor: user, action: "class_call.ended", summary: `${user.name} ended a class call`, entityType: "class", entityId: call.href.slice("/classroom/".length) });
+  if ((await endCalls({ id: call.id })) && call.classId) {
+    await audit({ actor: user, action: "class_call.ended", summary: `${user.name} ended a class call`, entityType: "class", entityId: call.classId });
   }
 }
 

@@ -34,6 +34,10 @@
 
 ### Sessions, attendance and announcements
 
+- **Teaching in the TIME classroom:** open your class and tap **Start class** on the board (**Voice only** uses less data). Every student's phone rings. Under the board, choose the **lesson** everyone sees, tap **Next lesson** to go on, or **write** a few words and **wipe** them. A student who raises a hand ✋ moves to the front; tap the hand to lower it. The class chat is beside the board. **End class** closes it for everyone.
+- **Planning it:** add a session and leave the meeting link empty. Students are reminded, and the classroom opens on their class page when you tap **Start class**.
+- **Attendance after a live class:** under **Take attendance**, students who joined are already marked present. Check the list and save it; nothing counts until you do.
+- **For large or long classes,** an outside service may be better, because calls inside TIME Learning have a monthly limit.
 - **Live classes on Google Meet, Zoom or Teams:** create the meeting in that service as usual, then under **Sessions and attendance** add the session with its date, time and the meeting link. Every student is notified at once, and the class page shows **Join on Google Meet** (or Zoom, or Teams).
 - **Reminders and cancelling:** students, and you, are reminded before each session at the times each person chose under **Your account**. If a session will not take place, or has the wrong time, tap **Cancel session** beside it: students are told and their reminders stop. Then add it again with the right time.
 - **Recordings:** if you record the class, paste the recording's link next to the session afterwards (YouTube as Unlisted, or Google Drive). Students are notified, and it appears under **Recordings of past classes**.
@@ -82,7 +86,7 @@ Nobody is flagged in the first week of a class. Contact a flagged student early:
 
 ## Messages, class chat and the assistant
 
-- **Voice and video calls:** in the class chat, tap the camera button at the top and choose **Voice call** or **Video call**. It rings for everyone in the class who has TIME Learning open, the others get a notification, and all of them see **Join** in the chat. Students join with their microphone off. **End for everyone** closes the call; leaving on your own does not, unless you were the last one. For a call at a planned time, add a session instead. If the call opens in Jitsi Meet instead, calls inside TIME Learning are not switched on yet.
+- **Voice and video calls:** in the class chat, tap the camera button at the top and choose **Voice call** or **Video call**. It rings for everyone in the class who has TIME Learning open, the others get a notification, and all of them see **Join** in the chat. Students join with their microphone off. **End class** closes the call; leaving on your own does not, unless you were the last one. For a call at a planned time, add a session instead. If the call opens in Jitsi Meet instead, calls inside TIME Learning are not switched on yet.
 - **Class chat** (the button on your class page, the class tabs and your home page) is a live chat room for your class. Use it for quick questions, reminders and encouragement. Hover over (or tap) a message to **Reply**, **Pin** it to the top of the room (one at a time) or **Remove** it; your own can be **edited** for 3 hours. Tap the people button at the top and tick **Only staff can write** to pause students, for example during an exam; untick it to reopen. Removing a message is recorded in the activity log. For questions whose answers others will look for later, the class discussion is better.
 
 - On a class's **Students** tab, **Message the whole class** writes to every student at once (each gets a private copy and replies only to you), and **Message** beside a name writes to one student.
