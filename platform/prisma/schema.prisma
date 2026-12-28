@@ -355,6 +355,9 @@ model Enrolment {
   sponsorship      Sponsorship?
   // Set when Finance approves more time to pay: access continues until this date
   arrangementUntil DateTime?
+  // The due date the student was last reminded of, and when they were last invited back to their lessons
+  feeReminderFor   DateTime?
+  invitedBackAt    DateTime?
   // Set when the student hands in their course evaluation. The evaluation itself is stored without their name.
   evaluatedAt      DateTime?
 
