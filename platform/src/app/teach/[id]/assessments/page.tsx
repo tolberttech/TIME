@@ -61,9 +61,9 @@ export default async function Assessments({ params, searchParams }: { params: Pr
             <option value="QUIZ">Quiz, marked automatically</option>
             <option value="OFFLINE">On paper or in person; you enter the marks</option>
           </select></div>
-          <div className="field"><label htmlFor="a-max">Out of <span className="muted">(not for quizzes)</span></label><input id="a-max" name="maxScore" type="text" inputMode="numeric" maxLength={4} placeholder="100" /></div>
+          <div className="field not-quiz"><label htmlFor="a-max">Out of</label><input id="a-max" name="maxScore" type="text" inputMode="numeric" maxLength={4} placeholder="100" /></div>
           <div className="field"><label htmlFor="a-due">Due <span className="muted">(optional)</span></label><input id="a-due" name="dueAt" type="datetime-local" /></div>
-          <div className="field"><label htmlFor="a-limit">Time limit in minutes <span className="muted">(quizzes, optional)</span></label><input id="a-limit" name="timeLimitMinutes" type="text" inputMode="numeric" maxLength={3} /></div>
+          <div className="field only-quiz"><label htmlFor="a-limit">Time limit in minutes <span className="muted">(optional)</span></label><input id="a-limit" name="timeLimitMinutes" type="text" inputMode="numeric" maxLength={3} /></div>
         </div>
         <div className="field"><label htmlFor="a-instructions">Instructions for students</label><textarea id="a-instructions" name="instructions" required maxLength={4000} /></div>
         <div><button className="btn" type="submit">Create assessment</button></div>
