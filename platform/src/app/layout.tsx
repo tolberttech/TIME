@@ -68,12 +68,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     { href: "/dashboard", icon: "home", label: "Home" },
     ...(can(user.role, "classes.apply") ? [
       { href: "/my-classes", icon: "book", label: "My classes" },
+      { href: "/calendar", icon: "calendar", label: "Calendar" },
       { href: "/fees", icon: "wallet", label: "Fees" },
       { href: "/certificates", icon: "award", label: "Certificates" },
       { href: "/apply", icon: "pen", label: "Apply" },
     ] satisfies MenuItem[] : []),
     ...(can(user.role, "finance.view") ? [{ href: "/finance", icon: "chart", label: "Finance" }] satisfies MenuItem[] : []),
-    ...(user.role === "LECTURER" || user.role === "FACILITATOR" ? [{ href: "/teach", icon: "board", label: "My classes" }] satisfies MenuItem[] : []),
+    ...(user.role === "LECTURER" || user.role === "FACILITATOR" ? [{ href: "/teach", icon: "board", label: "My classes" }, { href: "/calendar", icon: "calendar", label: "Calendar" }] satisfies MenuItem[] : []),
     ...(studies ? [
       { href: "/my-classes", icon: "book", label: "My studies" },
       { href: "/fees", icon: "wallet", label: "My fees" },

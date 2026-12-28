@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { realEmail } from "@/lib/phone";
+import { FindBox } from "@/components/find-box";
 import { OfficeHome, StudentHome, TeachingHome } from "@/components/home";
 import { Icon } from "@/components/icons";
 import { Notices } from "@/components/notice";
@@ -94,7 +95,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <div className="row"><Link className="btn" href="/catalogue">Browse courses</Link><Link className="btn ghost" href="/apply">Apply to a class</Link></div>
         </section>
       ))}
-      {waiting && <OfficeHome items={waiting} />}
+      {waiting && <><FindBox /><OfficeHome items={waiting} /></>}
       {!user.photo && (
         <section className="card nudge" aria-labelledby="nudge-h">
           <span className="nudge-icon" aria-hidden="true"><Icon name="camera" size={22} /></span>

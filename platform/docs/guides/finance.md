@@ -2,6 +2,8 @@
 
 You work from **Finance** in the menu. Approvals and the help desk are under **Administration**.
 
+**Your home page** shows **Waiting for you**: everything you need to decide or answer, each one tap away. **Find** looks for a person, a class or a page by any part of the name.
+
 ## Set up once
 
 **Payment details:** enter TIME's Mobile Money number and name, and the bank account details. Students see exactly what you enter here under **How to pay**. Check every digit.

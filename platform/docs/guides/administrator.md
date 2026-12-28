@@ -2,6 +2,8 @@
 
 You can see everything and step in anywhere. Use that power sparingly: each office should make its own decisions, and every action you take is in the activity log under your name.
 
+**Your home page** shows **Waiting for you**: everything you need to decide or answer, each one tap away. **Find** looks for a person, a class or a page by any part of the name.
+
 ## Accounts
 
 - **Accounts:** search by name or email. Change a person's role with **Save**. New accounts are always students; staff ask for their role with **Ask for staff access**, and their request arrives in **Approvals**.

@@ -2,6 +2,8 @@
 
 For the Dean and the Executive Director. You work from **Administration**, mostly in **Approvals**.
 
+**Your home page** shows **Waiting for you**: everything you need to decide or answer, each one tap away. **Find** looks for a person, a class or a page by any part of the name.
+
 ## What waits for your decision
 
 | Request | What to check | What approving does |
