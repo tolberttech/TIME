@@ -1368,3 +1368,9 @@ html.app .chat-screen > .room-replying { margin-inline: 8px; }
 .guide-list { margin: 0; padding: 0; list-style: none; }
 .guide-list li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .guide-list li:last-child { border-bottom: 0; }
+.ask-lesson > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border: 1px solid var(--line-2); border-radius: 999px; background: #fff; color: var(--olive-deep); font-weight: 700; cursor: pointer; list-style: none; }
+.ask-lesson > summary::-webkit-details-marker { display: none; }
+.todo-list { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); margin: 0; padding: 0; list-style: none; }
+.todo-list a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 14px; background: #fff; color: var(--ink); font-weight: 600; text-decoration: none; }
+.todo-list a:hover { background: var(--olive-tint); }
+.todo-list b { flex: none; min-width: 38px; padding: 5px 9px; border-radius: 999px; background: var(--olive-deep); color: #fff; text-align: center; }

@@ -73,7 +73,7 @@ test("a lecturer's home page shows work waiting to be marked and the coming sess
   assert.match(text, /TO MARK\s+1 waiting/i);
   assert.match(text, /Live class: week 1/);
   await leo.click('section:has(#teaching-h) a:has-text("Mark work")');
-  await leo.waitForURL(`**/teach/${classId}/assessments`);
+  await leo.waitForURL(`**/teach/${classId}/assessments/a-home/mark/*`);
   assert.equal(await leo.locator("#learning-h").count(), 0);
   await leo.context().close();
 });

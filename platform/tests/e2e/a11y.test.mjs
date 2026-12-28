@@ -34,6 +34,7 @@ test("set-up: a class with two students", async () => {
   await testDb(`INSERT INTO module (id, "courseId", title, sort) VALUES ('m1', $1, 'Week 1', 1)`, [courseId]);
   await testDb(`INSERT INTO lesson (id, "moduleId", title, kind, body, status, sort, "publishedAt", "updatedAt") VALUES ('l1', 'm1', 'The cash book', 'ONLINE', 'A cash book lists every payment.', 'PUBLISHED', 1, now(), now())`);
   await testDb(`INSERT INTO practice_question (id, "lessonId", type, text, options, "correctIndex", accepted) VALUES ('q1', 'l1', 'TRUE_FALSE', 'A cash book lists payments.', '{True,False}', 0, '{}'), ('q2', 'l1', 'SHORT', 'What paper proves a sale?', '{}', -1, '{receipt}')`);
+  await testDb(`INSERT INTO lesson_question (id, "lessonId", "enrolmentId", text, answer) SELECT 'k' || row_number() OVER (), 'l1', id, 'What is a credit?', NULL FROM enrolment`);
   await testDb(`INSERT INTO assessment (id, "classId", title, category, kind, instructions, "maxScore", status, guide) VALUES ('w1', $1, 'Sew a bag', 'ASSIGNMENT', 'WRITTEN', 'Send photos.', 5, 'OPEN', '[{"label":"Neat stitching","points":5}]')`, [classId]);
 });
 
@@ -49,6 +50,6 @@ for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]]) {
 
   test(`an administrator's pages, on a ${size}`, async () => {
     const page = await as(ctx, ADMIN, viewport);
-    assert.deepEqual(await check(page, ["/dashboard", "/admin", "/admin/classrooms", "/admin/users", `/admin/users/${(await testDb('SELECT id FROM "user" WHERE role = \'STUDENT\' LIMIT 1'))[0].id}`, "/admin/classes", "/admin/approvals", "/admin/setup", "/admin/activity", "/admin/system", "/admin/support", "/messages/groups", "/messages/groups/new", `/teach/${classId}/content/generate`, `/teach/${classId}/content/new`, `/teach/${classId}/content`, `/teach/${classId}/content/l1/practice`, `/teach/${classId}/assessments`, `/teach/${classId}/assessments/w1`, "/messages/groups/group-students", "/messages/group-students", "/finance", "/finance/students"]), []);
+    assert.deepEqual(await check(page, ["/dashboard", "/admin", "/admin/classrooms", "/admin/users", `/admin/users/${(await testDb('SELECT id FROM "user" WHERE role = \'STUDENT\' LIMIT 1'))[0].id}`, "/admin/classes", "/admin/approvals", "/admin/setup", "/admin/activity", "/admin/system", "/admin/support", "/messages/groups", "/messages/groups/new", `/teach/${classId}/content/generate`, `/teach/${classId}/content/new`, `/teach/${classId}/content`, `/teach/${classId}/content/l1/practice`, `/teach/${classId}/assessments`, `/teach/${classId}/assessments/w1`, `/teach/${classId}/questions`, "/messages/groups/group-students", "/messages/group-students", "/finance", "/finance/students"]), []);
   });
 }

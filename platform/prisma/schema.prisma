@@ -100,6 +100,8 @@ model User {
   communityRead    CommunityRead?
   courseInterest   CourseInterest[]
 
+  lessonAnswers LessonQuestion[]
+
   @@map("user")
 }
 
@@ -338,6 +340,7 @@ model Enrolment {
   updatedAt        DateTime         @updatedAt
   progress         LessonProgress[]
   practice         PracticeAnswer[]
+  asked            LessonQuestion[]
   attendance       Attendance[]
   submissions      Submission[]
   result           Result?
@@ -402,6 +405,7 @@ model Lesson {
   files       LessonFile[]
   onBoards    ClassCall[]
   practice    PracticeQuestion[]
+  asked       LessonQuestion[]
 
   @@index([moduleId, sort])
   @@map("lesson")
@@ -496,6 +500,27 @@ model PracticeAnswer {
   @@id([questionId, enrolmentId])
   @@index([enrolmentId])
   @@map("practice_answer")
+}
+
+// "I don't understand": a student asks about a lesson. Only they and the class's staff see it, unless
+// the answer is shared with the class, and then without the student's name.
+model LessonQuestion {
+  id           String    @id @default(cuid())
+  lessonId     String
+  lesson       Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  enrolmentId  String
+  enrolment    Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  text         String
+  answer       String?
+  shared       Boolean   @default(false)
+  answeredById String?
+  answeredBy   User?     @relation(fields: [answeredById], references: [id], onDelete: SetNull)
+  answeredAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([lessonId])
+  @@index([enrolmentId, createdAt])
+  @@map("lesson_question")
 }
 
 // ---- Class sessions (live online classes and in-person practicals) and attendance ----

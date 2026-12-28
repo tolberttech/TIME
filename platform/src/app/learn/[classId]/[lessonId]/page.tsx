@@ -5,6 +5,7 @@ import { LearnNav } from "@/components/class-front";
 import { Icon } from "@/components/icons";
 import { KindPill, LessonBody } from "@/components/learning";
 import { LessonFiles } from "@/components/lesson-files";
+import { LessonQuestions } from "@/components/lesson-questions";
 import { Notices } from "@/components/notice";
 import { Practice } from "@/components/practice";
 import { LessonVideo } from "@/components/video";
@@ -26,6 +27,8 @@ export default async function LessonPage({ params, searchParams }: { params: Pro
   const progress = await prisma.lessonProgress.findUnique({ where: { enrolmentId_lessonId: { enrolmentId: enrolment.id, lessonId } }, include: { signedOffBy: true } });
   // The right answers are not sent to the page: they come back only after the student has answered.
   const practice = await prisma.practiceQuestion.findMany({ where: { lessonId }, orderBy: { sort: "asc" }, select: { id: true, type: true, text: true, options: true, answers: { where: { enrolmentId: enrolment.id }, select: { right: true } } } });
+  // This student's own questions, and answers the lecturer shared with this class.
+  const asked = await prisma.lessonQuestion.findMany({ where: { lessonId, OR: [{ enrolmentId: enrolment.id }, { shared: true, answer: { not: null }, enrolment: { classId } }] }, orderBy: { createdAt: "asc" }, take: 50, select: { id: true, text: true, answer: true, enrolmentId: true } });
   // The lessons before and after this one, in the order of the course.
   const modules = await prisma.module.findMany({ where: { courseId: cls.courseId }, orderBy: { sort: "asc" }, select: { lessons: { where: { status: "PUBLISHED" }, orderBy: { sort: "asc" }, select: { id: true, title: true } } } });
   const all = modules.flatMap((m) => m.lessons);
@@ -50,6 +53,7 @@ export default async function LessonPage({ params, searchParams }: { params: Pro
       <LessonFiles files={asRefs(lesson.files)} />
       {lesson.resourceUrl && <p><a className="btn ghost" href={lesson.resourceUrl} target="_blank" rel="noopener noreferrer">Open the notes, slides or audio for this lesson</a></p>}
       {practice.length > 0 && <Practice key={lessonId} classId={classId} questions={practice.map(({ answers, ...q }) => ({ ...q, done: answers.some((a) => a.right) }))} />}
+      <LessonQuestions classId={classId} lessonId={lessonId} mayAsk={enrolment.status === "ACTIVE"} asked={asked.map(({ enrolmentId, ...q }) => ({ ...q, mine: enrolmentId === enrolment.id }))} />
       <div className="card stack lesson-done">
         {progress ? (
           <p className="notice ok">{lesson.kind === "PRACTICAL" ? `Signed off by ${progress.signedOffBy?.name ?? "TIME staff"} on ${formatDate(progress.completedAt)}.` : `You completed this lesson on ${formatDate(progress.completedAt)}.`}</p>

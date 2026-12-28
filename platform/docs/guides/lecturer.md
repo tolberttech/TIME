@@ -20,6 +20,8 @@
 
 **Practice questions:** on the Lessons page, tap **Practice** beside a lesson and add 3 to 5 short questions (multiple choice, true or false, or a short answer). Write why the answer is right: students read it as soon as they answer. They can try as often as they like, and it never counts toward the grade. The same page shows how many of your class were right **on the first try**. **Teach this again** marks a question that fewer than half got right, once at least three students have tried it.
 
+**Questions about lessons:** under every lesson, students can tap **I don't understand something** and ask you. Their question appears on your home page and under **Questions** in the class. Only you and the class's staff see who asked. Tick the box to show the question and answer to the whole class, without the student's name. When several students ask about the same lesson, the page tells you to explain it again.
+
 **Writing a lesson so it reads well on a phone:**
 
 Choose some words or a line, then tap **Heading**, **Small heading**, **Bold**, **Bullets** or **Steps** above the lesson box. Tap again to take it away. **See how it looks** shows the lesson as students will see it. The buttons put these signs in for you; you can also type them:

@@ -64,6 +64,7 @@ export function TeachNav({ classId, access }: { classId: string; access: ClassAc
       {classCan(access, "assessments.manage") && <NavLink href={`/teach/${classId}/assessments`}>Assessments</NavLink>}
       {classCan(access, "assessments.manage") && <NavLink href={`/teach/${classId}/gradebook`}>Gradebook</NavLink>}
       {classCan(access, "assessments.manage") && <NavLink href={`/teach/${classId}/evaluations`}>Evaluations</NavLink>}
+      {classCan(access, "questions.answer") && <NavLink href={`/teach/${classId}/questions`}>Questions</NavLink>}
       <NavLink href={`/classroom/${classId}`}>Class chat</NavLink>
       <NavLink href={`/discussion/${classId}`}>Discussion</NavLink>
     </SubNav>

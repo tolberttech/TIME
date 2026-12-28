@@ -3,6 +3,7 @@ import { Icon } from "@/components/icons";
 import { ProgressBar } from "@/components/learning";
 import type { studentAgenda, teachingAgenda } from "@/lib/home";
 import { dayDistance } from "@/lib/progress";
+import type { Waiting } from "@/lib/todo";
 import { meetingService } from "@/lib/video";
 
 type StudentClass = Awaited<ReturnType<typeof studentAgenda>>[number];
@@ -88,6 +89,18 @@ export function StudentHome({ classes, chat }: { classes: StudentClass[]; chat: 
   );
 }
 
+// What is waiting for someone in the office, each one tap away.
+export function OfficeHome({ items }: { items: Waiting[] }) {
+  return (
+    <section className="stack" aria-labelledby="todo-h">
+      <h2 id="todo-h">Waiting for you</h2>
+      {items.length === 0 ? <p className="card muted">Nothing is waiting for you. Well done.</p> : (
+        <ul className="todo-list">{items.map((i) => <li key={i.href + i.label}><Link href={i.href}><b>{i.count}</b><span>{i.label}</span></Link></li>)}</ul>
+      )}
+    </section>
+  );
+}
+
 // A lecturer's or facilitator's classes: work to mark, the next session and the chat.
 export function TeachingHome({ classes, marks, chat }: { classes: TeachingClass[]; marks: boolean; chat: Map<string, number> }) {
   const now = new Date();
@@ -104,7 +117,13 @@ export function TeachingHome({ classes, marks, chat }: { classes: TeachingClass[
           {marks && c.toMark > 0 && (
             <div className="agenda-next">
               <span><span className="eyebrow">To mark</span><br /><strong>{c.toMark} waiting</strong></span>
-              <Link className="btn" href={`/teach/${c.classId}/assessments`}>Mark work</Link>
+              <Link className="btn" href={c.markFirst ?? `/teach/${c.classId}/assessments`}>Mark work</Link>
+            </div>
+          )}
+          {c.asked > 0 && (
+            <div className="agenda-next">
+              <span><span className="eyebrow">Students ask</span><br /><strong>{c.asked} {c.asked === 1 ? "question" : "questions"} about lessons</strong></span>
+              <Link className="btn" href={`/teach/${c.classId}/questions`}>Answer</Link>
             </div>
           )}
           <ul className="agenda-lines">

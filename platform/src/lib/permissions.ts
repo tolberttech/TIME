@@ -113,6 +113,8 @@ export const CLASS_TASKS = {
   "assessments.manage": ["LECTURER", "ADMIN"],
   // Remove a post from the class discussion
   "discussion.moderate": ["LECTURER", "ADMIN"],
+  // Read and answer what students ask about lessons
+  "questions.answer": ["LECTURER", "FACILITATOR", "ADMIN"],
   // Schedule sessions, take attendance, sign off practical work
   "sessions.manage": ["LECTURER", "FACILITATOR", "ADMIN"],
 } as const satisfies Record<string, readonly ClassAccess[]>;

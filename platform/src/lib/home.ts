@@ -51,12 +51,13 @@ export async function teachingAgenda(userId: string, role: "LECTURER" | "FACILIT
   const classes = rows.map((r) => r.class).filter((c) => c.status !== "ENDED");
   if (!classes.length) return [];
   const classIds = classes.map((c) => c.id);
-  const [toMark, sessions] = await Promise.all([
+  const [toMark, sessions, asked] = await Promise.all([
     // Handed in, not yet marked. Facilitators do not mark, so they are not shown this.
     role === "LECTURER"
-      ? prisma.submission.findMany({ where: { submittedAt: { not: null }, score: null, assessment: { classId: { in: classIds } }, enrolment: { status: "ACTIVE" } }, select: { assessment: { select: { classId: true } } } })
+      ? prisma.submission.findMany({ where: { submittedAt: { not: null }, score: null, assessment: { classId: { in: classIds } }, enrolment: { status: "ACTIVE" } }, orderBy: { submittedAt: "asc" }, select: { enrolmentId: true, assessment: { select: { id: true, kind: true, classId: true } } } })
       : Promise.resolve([]),
     prisma.classSession.findMany({ where: { classId: { in: classIds }, startsAt: { gte: recently(), lte: soon() } }, orderBy: { startsAt: "asc" } }),
+    prisma.lessonQuestion.findMany({ where: { answer: null, enrolment: { classId: { in: classIds } } }, select: { enrolment: { select: { classId: true } } } }),
   ]);
   return classes.map((c) => ({
     classId: c.id,
@@ -64,6 +65,9 @@ export async function teachingAgenda(userId: string, role: "LECTURER" | "FACILIT
     label: classLabel(c),
     students: c._count.enrolments,
     toMark: toMark.filter((s) => s.assessment.classId === c.id).length,
+    // The work that has waited longest, so marking starts with one tap.
+    markFirst: toMark.filter((s) => s.assessment.classId === c.id && s.assessment.kind !== "QUIZ").map((s) => `/teach/${c.id}/assessments/${s.assessment.id}/mark/${s.enrolmentId}`)[0] ?? null,
+    asked: asked.filter((q) => q.enrolment.classId === c.id).length,
     sessions: sessions.filter((s) => s.classId === c.id).slice(0, 3),
   }));
 }
