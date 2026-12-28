@@ -101,6 +101,8 @@ The **Students** list on your class page has a **Needs attention** column. A stu
 
 Nobody is flagged in the first week of a class. Contact a flagged student early: a phone call in week two is worth more than a warning in week ten.
 
+Tap **Write to these students** above the list to message all of them at once. The message has words to start from; change them as you like. Each student gets it privately.
+
 ## Messages, class chat and the assistant
 
 - **TIME Lecturers** in **Messages** is the group chat of every lecturer. You are in it from the start.
