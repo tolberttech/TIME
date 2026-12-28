@@ -63,12 +63,13 @@ export async function saveActiveStatusAction(form: FormData) {
   back(SETTINGS, "ok", show ? "People can see when you are active." : "Your active status is hidden.");
 }
 
-// Whether the TIME app shows new messages while it is closed.
+// What the TIME app shows while it is closed.
 export async function saveMessageAlertsAction(form: FormData) {
   const user = await requireUser();
-  const on = form.get("messages") === "yes";
-  await prisma.user.update({ where: { id: user.id }, data: { pushMessages: on } });
-  back(SETTINGS, "ok", on ? "Your phone will tell you about new messages." : "Your phone will not tell you about new messages. Calls still ring.");
+  const pushMessages = form.get("messages") === "yes", pushNotices = form.get("notices") === "yes";
+  await prisma.user.update({ where: { id: user.id }, data: { pushMessages, pushNotices } });
+  const what = [pushMessages && "new messages", pushNotices && "other news"].filter(Boolean).join(" and ");
+  back(SETTINGS, "ok", what ? `Your phone will tell you about ${what}.` : "Your phone will not tell you about messages or other news. Calls still ring.");
 }
 
 // When to be reminded that a class starts, and whether the last reminder rings.

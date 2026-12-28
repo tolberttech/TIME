@@ -18,7 +18,7 @@ export const metadata = { title: "Your account" };
 
 export default async function AccountSettings({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
-  const me = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { bio: true, county: true, showActive: true, pushMessages: true, classReminders: true, classAlarm: true } });
+  const me = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { bio: true, county: true, showActive: true, pushMessages: true, pushNotices: true, classReminders: true, classAlarm: true } });
   return (
     <div className="stack lg" style={{ maxWidth: 560 }}>
       <div className="stack">
@@ -59,9 +59,10 @@ export default async function AccountSettings({ searchParams }: { searchParams: 
 
       <section className="card stack" aria-labelledby="alerts-h">
         <h2 id="alerts-h">Notifications on your phone</h2>
-        <p className="small muted">In the TIME Android app, version 1.2.0 or newer, your phone can tell you about new messages when the app is closed. It shows who wrote, not what they wrote. Calls ring either way.</p>
+        <p className="small muted">The TIME Android app can tell you about news when it is closed. For messages it shows who wrote, not what they wrote. Calls ring either way. Other news needs version 1.4.0 or newer.</p>
         <form className="form" action={saveMessageAlertsAction}>
           <label className="row" style={{ gap: 8 }}><input type="checkbox" name="messages" value="yes" defaultChecked={me.pushMessages} /><span>Tell me about new messages</span></label>
+          <label className="row" style={{ gap: 8 }}><input type="checkbox" name="notices" value="yes" defaultChecked={me.pushNotices} /><span>Tell me about other news: lessons, marks, answers, payments and work due</span></label>
           <div><button className="btn ghost" type="submit">Save</button></div>
         </form>
       </section>

@@ -262,7 +262,7 @@ test("a phone is told of new messages with the app closed, without names or word
   await shot(ben, "message-alerts");
   await ben.uncheck('input[name="messages"]');
   await submit(ben, 'form:has(input[name="messages"]) button');
-  await ben.locator("text=Calls still ring").waitFor();
+  await ben.locator('.notice.ok:has-text("tell you about other news")').waitFor();
   assert.equal(await news(ben, "chat", chat), null);
   pushes.length = 0;
   assert.ok((await write(ama, benId, "Quiet")).ok());
@@ -411,4 +411,33 @@ test("a live class is held in the classroom: the board, raised hands, the chat a
   assert.equal((await testDb('SELECT count(*)::int AS n FROM attendance WHERE "sessionId" = $1', [sessionId]))[0].n, 0);
   assert.deepEqual([...leo.problems, ...ama.problems, ...ben.problems], []);
   for (const p of [leo, ama, ben]) await p.context().close();
+});
+
+test("a phone is told of other news: work due soon, once, with the title only and nothing going to Google", { skip }, async () => {
+  const ama = await as(ctx, PEOPLE.ama), ben = await as(ctx, PEOPLE.ben);
+  const phone = (page, token, version) => page.request.post(`${URL_BASE}/api/push`, { data: { token }, headers: { "User-Agent": `Android TIMELearningApp/${version}` } });
+  assert.equal((await phone(ama, "amas-news-phone-0123456789", "1.4.0")).status(), 204);
+  assert.equal((await phone(ben, "bens-news-phone-0123456789", "1.4.0")).status(), 204);
+  await testDb(`INSERT INTO assessment (id, "classId", title, category, kind, instructions, "maxScore", "dueAt", status) VALUES ('w-due', $1, 'Cash book exercise', 'ASSIGNMENT', 'WRITTEN', 'Write.', 20, now() at time zone 'utc' + interval '20 hours', 'OPEN'), ('w-later', $1, 'Later work', 'ASSIGNMENT', 'WRITTEN', 'Write.', 20, now() at time zone 'utc' + interval '3 days', 'OPEN')`, [classId]);
+  await testDb(`INSERT INTO submission (id, "assessmentId", "enrolmentId", text, "submittedAt") SELECT 'sub-b', 'w-due', e.id, 'Done.', now() FROM enrolment e JOIN "user" u ON u.id = e."userId" WHERE u.email = $1`, [PEOPLE.ben.email]);
+  pushes.length = 0;
+  for (let i = 0; i < 2; i++) assert.ok((await ama.request.get(`${URL_BASE}/api/reminders`)).ok());
+  const told = await pushed("notice", "amas-news-phone-0123456789");
+  assert.deepEqual(Object.keys(told.data).sort(), ["id", "type"]);
+  await new Promise((r) => { setTimeout(r, 1000); });
+  assert.equal(pushes.length, 1, "once, and not to Ben, who handed it in");
+  const news = async (page) => (await (await page.request.get(`${URL_BASE}/api/messages/news?type=notice&id=${told.data.id}`)).json()).news;
+  assert.deepEqual(await news(ama), { title: "Due soon: Cash book exercise", text: "Tap to read", href: `/learn/${classId}/assess/w-due` });
+  assert.equal(await news(ben), null, "someone else learns nothing");
+  // Turned off by Ama: quiet.
+  await ama.goto(`${URL_BASE}/account/settings`);
+  await ama.uncheck('input[name="notices"]');
+  await submit(ama, 'form:has(input[name="notices"]) button');
+  assert.equal(await news(ama), null);
+  pushes.length = 0;
+  await testDb(`UPDATE assessment SET "remindedAt" = NULL WHERE id = 'w-due'`);
+  assert.ok((await ama.request.get(`${URL_BASE}/api/reminders`)).ok());
+  await new Promise((r) => { setTimeout(r, 1000); });
+  assert.deepEqual(pushes, []);
+  for (const p of [ama, ben]) await p.context().close();
 });

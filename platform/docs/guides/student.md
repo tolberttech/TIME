@@ -29,6 +29,7 @@ The balance is due **8 weeks after your first payment**. If it is not paid by th
 - Inside a lesson, **Previous lesson** and **Next lesson** take you through the course in order.
 - **My classes**, then **Open class**, shows your progress, lessons, assessments, announcements and coming sessions.
 - If something is not clear, tap **I don't understand something** under the lesson and ask. Your classmates do not see who asked. The answer appears under the lesson and you are notified.
+- About a day before work is due, you are reminded if you have not handed it in.
 - Some lessons end with **Practice questions**. Choose an answer and tap **Check my answer** to see at once if you are right, and why. They do not count toward your grade, and you can try again as often as you like.
 - Open a lesson, study it, then choose **Mark lesson complete**. If it has a video, press **Play the video**; videos use mobile data and need a connection.
 - **Your classroom:** the class page looks like a classroom. The **board** at the top says when the next class is, or that it is on now. Below it you see your lecturer and classmates at their desks; a green dot means they are here now.

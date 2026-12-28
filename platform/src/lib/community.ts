@@ -1,9 +1,11 @@
 // The TIME Community: one chat room for every student and staff member across all of TIME's schools.
 // The TIME office posts announcements there; everyone is notified of those.
+import { after } from "next/server";
 import { chatInclude, toChatItem, type ChatItem } from "@/lib/chat-items";
 import { prisma } from "@/lib/db";
 import { isStaff } from "@/lib/message-rules";
 import { blockedBy } from "@/lib/people";
+import { alertPhones } from "@/lib/push";
 import { can, ROLE_LABEL, type Role } from "@/lib/permissions";
 import type { CurrentUser } from "@/lib/session";
 
@@ -79,9 +81,11 @@ export async function communityUnread(userId: string): Promise<number> {
 export async function notifyAnnouncement(authorId: string, authorName: string, body: string) {
   const people = await prisma.user.findMany({ where: { status: "ACTIVE", id: { not: authorId } }, select: { id: true } });
   for (let i = 0; i < people.length; i += 1000) {
-    await prisma.notification.createMany({
+    const made = await prisma.notification.createManyAndReturn({
+      select: { id: true, userId: true },
       data: people.slice(i, i + 1000).map((p) => ({ userId: p.id, href: COMMUNITY_HREF, title: `Announcement from ${authorName}`.slice(0, 140), body: body.slice(0, 500) })),
     });
+    after(() => alertPhones(made.map((n) => ({ userId: n.userId, type: "notice", id: n.id }))));
   }
   return people.length;
 }

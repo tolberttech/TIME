@@ -23,6 +23,8 @@ export function appVersion(userAgent: string | null, major: number, minor: numbe
   const [, a, b] = /TIMELearningApp\/(\d+)\.(\d+)/.exec(userAgent ?? "") ?? [];
   return Number(a) > major || (Number(a) === major && Number(b) >= minor);
 }
-// Version 1.1.0 of the app knows only calls; 1.2.0 also shows new messages, and 1.3.0 reminds of classes.
+// Version 1.1.0 of the app knows only calls; 1.2.0 also shows new messages, 1.3.0 reminds of classes, and
+// 1.4.0 shows the platform's other notifications.
 export const showsMessages = (userAgent: string | null) => appVersion(userAgent, 1, 2);
 export const keepsClassTimes = (userAgent: string | null) => appVersion(userAgent, 1, 3);
+export const showsNotices = (userAgent: string | null) => appVersion(userAgent, 1, 4);

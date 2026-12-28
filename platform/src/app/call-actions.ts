@@ -46,7 +46,7 @@ export async function startCallAction(classId: string, kind: CallKind): Promise<
     await audit({ actor: user, action: "class_call.started", summary: `${user.name} started a ${CALL_LABEL[kind].toLowerCase()} in ${classLabel(cls)}`, entityType: "class", entityId: classId });
     const others = (await roomMembers(classId)).filter((id) => id !== user.id);
     ring(others, await liveCall({ classId }));
-    await notify(others, { title: `${CALL_LABEL[kind]} now: ${cls.course.title}`, body: `${user.name} started a call for your class. Open the class chat and tap Join.`, href: roomHref(classId) });
+    await notify(others, { title: `${CALL_LABEL[kind]} now: ${cls.course.title}`, body: `${user.name} started a call for your class. Open the class chat and tap Join.`, href: roomHref(classId), phone: false });
   }
   return { call: await liveCall({ classId }) };
 }
@@ -81,7 +81,7 @@ async function callChat(user: CurrentUser, conversationId: string, kind: unknown
   // Private calls are not written in the activity log, as private messages are not.
   const others = mine.members.map((m) => m.userId).filter((id) => id !== user.id);
   if (started) ring(others, await liveCall({ conversationId }));
-  if (started) await notify(others, { title: `${CALL_LABEL[kind]} from ${user.name}`, body: `${mine.title ? `For the group "${mine.title}". ` : ""}Open the chat and tap Join.`, href: `/messages/${conversationId}` });
+  if (started) await notify(others, { title: `${CALL_LABEL[kind]} from ${user.name}`, body: `${mine.title ? `For the group "${mine.title}". ` : ""}Open the chat and tap Join.`, href: `/messages/${conversationId}`, phone: false });
   return { call: await liveCall({ conversationId }) };
 }
 

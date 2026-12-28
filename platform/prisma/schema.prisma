@@ -56,6 +56,8 @@ model User {
   showActive     Boolean    @default(true)
   // Whether the TIME app tells them of new messages while it is closed. Calls ring either way.
   pushMessages   Boolean    @default(true)
+  // Whether the TIME app also shows other news (marks, answers, payments, work due) while it is closed.
+  pushNotices    Boolean    @default(true)
   // Minutes before a class starts to be reminded, and whether the last reminder rings like an alarm.
   classReminders Int[]      @default([60, 10])
   classAlarm     Boolean    @default(false)
@@ -133,6 +135,8 @@ model PushDevice {
   messages   Boolean  @default(false)
   // Whether its version keeps the person's class times, to remind them (1.3.0 or newer).
   classTimes Boolean  @default(false)
+  // Whether its version shows the platform's other notifications (1.4.0 or newer).
+  notices    Boolean  @default(false)
   createdAt  DateTime @default(now())
 
   @@map("push_device")
@@ -606,6 +610,8 @@ model Assessment {
   maxScore         Int
   dueAt            DateTime?
   timeLimitMinutes Int?
+  // When students who had not handed it in were reminded that it is due soon.
+  remindedAt       DateTime?
   // The marking guide: what earns marks, and how many. [{ label, points }]
   guide            Json?
   status           AssessmentStatus   @default(DRAFT)

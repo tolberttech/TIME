@@ -62,11 +62,15 @@ test("office staff see what is waiting for them, and only that", async () => {
   assert.match(todo, /1\s+payment to check/);
   assert.match(todo, /1\s+class with students but no lecturer/);
   assert.match(todo, /1\s+new lesson to check/);
-  await shot(admin, "todo");
+  await admin.goto(`${URL_BASE}/admin`);
+  assert.equal(await admin.locator(".directory a").count(), 15);
+  await shot(admin, "admin-overview");
   await admin.context().close();
   const reg = await as(ctx, PEOPLE.registrar, DESK);
   await reg.goto(`${URL_BASE}/dashboard`);
   assert.doesNotMatch(await reg.locator("section:has(#todo-h)").innerText(), /payment|lesson to check|System/);
+  await reg.goto(`${URL_BASE}/admin`);
+  assert.doesNotMatch(await reg.locator(".directory").innerText(), /Finance|Activity|System health|New lessons/);
   await reg.click('a:has-text("class with students but no lecturer")');
   await reg.waitForURL(/\/admin\/classes/);
   await reg.context().close();
