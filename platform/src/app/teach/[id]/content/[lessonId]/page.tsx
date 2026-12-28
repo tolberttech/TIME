@@ -12,13 +12,14 @@ export default async function EditLesson({ params, searchParams }: { params: Pro
   const { id, lessonId } = await params;
   const { cls } = await requireClassStaff(id, "content.edit");
   const [lesson, modules] = await Promise.all([
-    prisma.lesson.findFirst({ where: { id: lessonId, module: { courseId: cls.courseId } }, include: withFiles }),
+    prisma.lesson.findFirst({ where: { id: lessonId, module: { courseId: cls.courseId } }, include: { ...withFiles, _count: { select: { practice: true } } } }),
     prisma.module.findMany({ where: { courseId: cls.courseId }, orderBy: { sort: "asc" } }),
   ]);
   if (!lesson) notFound();
   return (
     <div className="stack lg" style={{ maxWidth: 760 }}>
-      <div className="stack"><p className="small"><Link href={`/teach/${id}/content`}>Lessons</Link></p><h1>Edit lesson</h1><Notices params={await searchParams} /></div>
+      <div className="stack"><p className="small"><Link href={`/teach/${id}/content`}>Lessons</Link></p><h1>Edit lesson</h1><Notices params={await searchParams} />
+        <p><Link className="btn ghost sm" href={`/teach/${id}/content/${lessonId}/practice`}>Practice questions ({lesson._count.practice})</Link></p></div>
       <LessonForm classId={id} modules={modules} lesson={{ ...lesson, files: asRefs(lesson.files) }} />
     </div>
   );

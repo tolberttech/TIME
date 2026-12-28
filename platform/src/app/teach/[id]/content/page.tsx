@@ -5,6 +5,8 @@ import { KindPill, TeachNav } from "@/components/learning";
 import { Notices } from "@/components/notice";
 import { requireClassStaff } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
+import { isHard, share } from "@/lib/practice";
+import { practiceResults } from "@/lib/practice-data";
 
 export const metadata = { title: "Lessons" };
 
@@ -13,8 +15,9 @@ const STATUS = { DRAFT: ["plain", "Draft"], IN_REVIEW: ["plain", "Draft"], PUBLI
 export default async function Content({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
   const { access, cls } = await requireClassStaff(id, "content.edit");
-  const modules = await prisma.module.findMany({ where: { courseId: cls.courseId }, orderBy: { sort: "asc" }, include: { lessons: { orderBy: { sort: "asc" }, include: { _count: { select: { files: true } } } } } });
+  const modules = await prisma.module.findMany({ where: { courseId: cls.courseId }, orderBy: { sort: "asc" }, include: { lessons: { orderBy: { sort: "asc" }, include: { _count: { select: { files: true } }, practice: { select: { id: true } } } } } });
   const all = modules.flatMap((m) => m.lessons);
+  const results = await practiceResults(id, all.flatMap((l) => l.practice.map((q) => q.id)));
   const drafts = all.filter((l) => l.status !== "PUBLISHED").length;
   return (
     <div className="stack lg">
@@ -35,14 +38,18 @@ export default async function Content({ params, searchParams }: { params: Promis
             <tbody>
               {m.lessons.map((l) => {
                 const [cls2, label] = STATUS[l.status];
+                const tried = l.practice.map((q) => results.get(q.id) ?? { tried: 0, first: 0 });
+                const total = tried.reduce((n, t) => ({ tried: n.tried + t.tried, first: n.first + t.first }), { tried: 0, first: 0 });
                 return (
                   <tr key={l.id}>
-                    <td>{l.title}{l.minutes ? <span className="muted small"> · {l.minutes} min</span> : null}{l._count.files ? <span className="muted small"> · {l._count.files} {l._count.files === 1 ? "file" : "files"}</span> : null}</td>
+                    <td>{l.title}{l.minutes ? <span className="muted small"> · {l.minutes} min</span> : null}{l._count.files ? <span className="muted small"> · {l._count.files} {l._count.files === 1 ? "file" : "files"}</span> : null}
+                      {total.tried > 0 && <><br /><span className="muted small">Practice: {share(total)}% right on the first try</span>{tried.some(isHard) && <span className="pill wait" style={{ marginLeft: 8 }}>Teach again</span>}</>}</td>
                     <td><KindPill kind={l.kind} /></td>
                     <td><span className={`pill ${cls2}`}>{label}</span></td>
                     <td>
                       <div className="row">
                         <Link className="btn ghost sm" href={`/teach/${id}/content/${l.id}`} aria-label={`Edit ${l.title}`}>Edit</Link>
+                        <Link className="btn ghost sm" href={`/teach/${id}/content/${l.id}/practice`} aria-label={`Practice questions for ${l.title}`}>Practice ({l.practice.length})</Link>
                         {l.status === "DRAFT" && <form action={deleteLessonAction}><input type="hidden" name="classId" value={id} /><input type="hidden" name="lessonId" value={l.id} /><button className="btn ghost sm" type="submit">Delete</button></form>}
                         {l.status === "PUBLISHED" && <form action={unpublishLessonAction}><input type="hidden" name="classId" value={id} /><input type="hidden" name="lessonId" value={l.id} /><button className="btn ghost sm" type="submit">Take back to draft</button></form>}
                       </div>
