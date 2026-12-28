@@ -6,6 +6,7 @@ import { back, firstProblem } from "@/lib/action-helpers";
 import { classLabel } from "@/lib/academics";
 import { audit } from "@/lib/audit";
 import { classAccess } from "@/lib/class-access";
+import { formatDateTime } from "@/lib/format";
 import { prisma } from "@/lib/db";
 import { accessProblem, feeStatusOf } from "@/lib/fees-data";
 import { CATEGORY_LABEL, computeMarks, isLate, missingParts, scoreQuiz } from "@/lib/grading";
@@ -85,6 +86,27 @@ export async function setAssessmentStatusAction(form: FormData) {
   await audit({ actor: user, action: "assessment.status", summary: `${user.name} ${status.data === "OPEN" ? "opened" : "closed"} "${a.title}" for ${classLabel(cls)}`, entityType: "assessment", entityId: id });
   if (status.data === "OPEN") await notify(await classMemberIds(classId), { title: `New assessment: ${a.title}`, body: `${cls.course.title}. ${a.dueAt ? "Check the due date and " : ""}open it from your class page.`, href: `/learn/${classId}/assess/${id}` });
   back(returnTo, "ok", status.data === "OPEN" ? "Students can now see and take this assessment." : "This assessment is closed to new work.");
+}
+
+// More time, a new date, or none. Students who can see the work are told.
+export async function changeDueAction(form: FormData) {
+  const classId = String(form.get("classId") ?? "");
+  const id = String(form.get("assessmentId") ?? "");
+  const returnTo = `/teach/${classId}/assessments/${id}`;
+  const { user, cls } = await requireMarker(classId);
+  const a = await prisma.assessment.findFirst({ where: { id, classId } });
+  if (!a) back(`/teach/${classId}/assessments`, "error", "That assessment no longer exists.");
+  const parsed = assessmentSchema.shape.dueAt.safeParse(value(form, "dueAt"));
+  if (!parsed.success) back(returnTo, "error", firstProblem(parsed.error));
+  const dueAt = parsed.data ?? null;
+  if (dueAt && dueAt <= new Date()) back(returnTo, "error", "Choose a due date that is still to come. To stop new work now, close the assessment.");
+  if (dueAt?.getTime() === a.dueAt?.getTime()) back(returnTo, "ok", "Nothing changed.");
+  // The reminder before the due date is sent again for the new one.
+  await prisma.assessment.update({ where: { id }, data: { dueAt, remindedAt: null } });
+  const when = dueAt ? `due ${formatDateTime(dueAt)} (Liberia time)` : "with no due date";
+  await audit({ actor: user, action: "assessment.due", summary: `${user.name} changed "${a.title}" for ${classLabel(cls)}: now ${when}`, entityType: "assessment", entityId: id });
+  if (a.status === "OPEN") await notify(await classMemberIds(classId), { title: `New due date: ${a.title}`, body: `${cls.course.title}. It is now ${when}.`, href: `/learn/${classId}/assess/${id}` });
+  back(returnTo, "ok", a.status === "OPEN" ? "Due date changed. Your students have been told." : "Due date changed.");
 }
 
 const questionPoints = z.coerce.number({ error: "Marks must be a whole number." }).int("Marks must be a whole number.").min(1, "A question is worth at least 1 mark.").max(100, "That is too many marks for one question.");

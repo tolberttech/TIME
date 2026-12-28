@@ -1411,3 +1411,5 @@ html.app .chat-screen > .room-replying { margin-inline: 8px; }
 .listen .btn.ghost { background: #fff; }
 .listen .btn[aria-pressed="true"] { background: var(--olive-soft); border-color: var(--olive-deep); }
 .being-read { background: var(--olive-soft); border-radius: 6px; box-shadow: 0 0 0 6px var(--olive-soft); }
+/* Setting an assessment: only the boxes its kind needs. */
+form:has(#a-kind option[value="QUIZ"]:checked) .not-quiz, form:has(#a-kind option:not([value="QUIZ"]):checked) .only-quiz { display: none; }

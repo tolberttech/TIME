@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addQuestionAction, copyAssessmentAction, deleteQuestionAction, resetAttemptAction, saveGuideAction, setAssessmentStatusAction } from "@/app/assessment-actions";
+import { changeDueAction, addQuestionAction, copyAssessmentAction, deleteQuestionAction, resetAttemptAction, saveGuideAction, setAssessmentStatusAction } from "@/app/assessment-actions";
 import { GuideTable } from "@/components/marking-guide";
 import { Notices } from "@/components/notice";
 import { QuestionAnswers, QuestionFields } from "@/components/question-fields";
@@ -39,6 +39,17 @@ export default async function AssessmentPage({ params, searchParams }: { params:
           {a.status !== "OPEN" && <form action={setAssessmentStatusAction}>{hidden}<input type="hidden" name="status" value="OPEN" /><button className="btn sm" type="submit">{a.status === "DRAFT" ? "Open to students" : "Open again"}</button></form>}
           {a.status === "OPEN" && <form action={setAssessmentStatusAction}>{hidden}<input type="hidden" name="status" value="CLOSED" /><button className="btn ghost sm" type="submit">Close</button></form>}
         </div>
+        {a.kind !== "OFFLINE" && (
+          <details>
+            <summary>Change the due date</summary>
+            <form className="inline-form" action={changeDueAction} style={{ marginTop: 10 }}>
+              {hidden}
+              <label htmlFor="due">Due (Liberia time; empty for none)</label>
+              <input id="due" name="dueAt" type="datetime-local" defaultValue={a.dueAt?.toISOString().slice(0, 16)} />
+              <button className="btn sm" type="submit">Save</button>
+            </form>
+          </details>
+        )}
       </div>
 
       {a.kind === "QUIZ" && (

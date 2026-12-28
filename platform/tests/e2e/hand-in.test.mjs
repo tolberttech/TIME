@@ -17,7 +17,10 @@ test("a lecturer sets practical work with a marking guide", async () => {
   await leo.goto(`${URL_BASE}/teach/${classId}/assessments`);
   await leo.fill("#a-title", "Sew a school bag");
   await leo.selectOption("#a-category", "ASSIGNMENT");
+  await leo.selectOption("#a-kind", "QUIZ");
+  assert.deepEqual([await leo.locator("#a-max").isVisible(), await leo.locator("#a-limit").isVisible()], [false, true]);
   await leo.selectOption("#a-kind", "WRITTEN");
+  assert.deepEqual([await leo.locator("#a-max").isVisible(), await leo.locator("#a-limit").isVisible()], [true, false]);
   await leo.fill("#a-max", "100");
   await leo.fill("#a-instructions", "Sew the bag and send photos of it.");
   await submit(leo, 'button:has-text("Create assessment")');
@@ -31,6 +34,14 @@ test("a lecturer sets practical work with a marking guide", async () => {
   await submit(leo, 'button:has-text("Save the guide")');
   await leo.locator('.notice.ok:has-text("out of 15")').waitFor();
   await submit(leo, 'button:has-text("Open to students")');
+  const due = async (when) => { await leo.click('summary:has-text("Change the due date")'); await leo.fill("#due", when); await submit(leo, 'form:has(#due) button'); };
+  await due("2020-01-01T10:00");
+  await leo.locator('.notice.error:has-text("still to come")').waitFor();
+  await due("2030-01-15T10:00");
+  await leo.locator('.notice.ok:has-text("students have been told")').waitFor();
+  await leo.locator('p:has-text("due 15 Jan 2030")').first().waitFor();
+  const [{ n }] = await testDb("SELECT count(*)::int AS n FROM notification WHERE title LIKE 'New due date%' AND body LIKE '%15 Jan 2030, 10:00%'");
+  assert.equal(n, 2);
   await leo.context().close();
 });
 
