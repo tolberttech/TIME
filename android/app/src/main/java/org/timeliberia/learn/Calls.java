@@ -136,6 +136,7 @@ final class Calls {
     to.createNotificationChannel(ringing);
     to.createNotificationChannel(new NotificationChannel(MISSED, "Missed calls", NotificationManager.IMPORTANCE_DEFAULT));
     to.createNotificationChannel(new NotificationChannel(Messages.CHANNEL, "New messages", NotificationManager.IMPORTANCE_HIGH));
+    to.createNotificationChannel(new NotificationChannel(Messages.NEWS_CHANNEL, "Lessons, marks and other news", NotificationManager.IMPORTANCE_HIGH));
     to.createNotificationChannel(new NotificationChannel(IN_CALL, "Call in progress", NotificationManager.IMPORTANCE_LOW));
   }
 

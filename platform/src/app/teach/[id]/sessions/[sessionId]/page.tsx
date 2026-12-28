@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { saveAttendanceAction } from "@/app/teaching-actions";
+import { AllPresent } from "@/components/all-present";
 import { Notices } from "@/components/notice";
 import { requireClassStaff } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
@@ -32,6 +33,7 @@ export default async function TakeAttendance({ params, searchParams }: { params:
       {enrolments.length === 0 ? <p className="card">No students are enrolled in this class yet.</p> : (
         <form className="form" action={saveAttendanceAction}>
           <input type="hidden" name="classId" value={id} /><input type="hidden" name="sessionId" value={sessionId} />
+          <div className="row"><AllPresent /><span className="small muted">Then change the ones who were absent, and save.</span></div>
           <div tabIndex={0} className="table-wrap"><table>
             <thead><tr><th>Student</th><th>Attendance</th></tr></thead>
             <tbody>

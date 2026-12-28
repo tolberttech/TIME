@@ -60,6 +60,9 @@ for notifications.
 carries only the chat's id, and the app asks the platform (`/api/messages/news`). Opening the app clears
 them. People turn them off under *Your account*, or in the phone's settings under *New messages*.
 
+From version 1.4.0 it also shows the platform's other notifications (lessons, marks, answers, payments,
+work due), by title only, under *Lessons, marks and other news*. The push type is `notice`.
+
 ## Building
 
 Needs Java 17 or later and the Android SDK (platform 36). Point Gradle at the SDK with
@@ -116,3 +119,7 @@ https://learn.timeliberia.org/account-deletion.
 ## Class reminders (from version 1.3.0)
 
 `Reminders.java` keeps the person's coming classes (`/api/class-times`) on the phone and sets one alarm at a time with Android's `AlarmManager`, so it works with the app closed, with no internet and after a restart. It asks the platform again when a page opens, when a class is added or cancelled (a `times` message through Firebase) and just before it reminds. From Android 14 the person allows exact alarms once, under **Your account → Class reminders**; without that, Android may show a reminder some minutes late.
+
+## Lessons read aloud (from version 1.4.0)
+
+A web view has no reading voice, so **Listen** on a lesson sends each sentence to the app (`speak`, `hush`) and `Speech.java` says it with the phone's own text-to-speech, then answers `spoke`. Nothing leaves the phone.

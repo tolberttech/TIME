@@ -171,6 +171,21 @@ public class CallsTest {
   }
 
   @Test
+  public void showsOtherNewsAndOpensItsPage() {
+    JSONObject marks = new JSONObject(java.util.Map.of("title", "Your work was marked", "text", "Tap to read", "href", "/learn/k1/assess/w1"));
+    Messages.news(app, "notice", "n1", c -> marks);
+    Notification one = shown().get(0);
+    assertEquals(Messages.NEWS_CHANNEL, one.getChannelId());
+    assertEquals("Your work was marked", title(one));
+    assertEquals("https://learn.timeliberia.org/learn/k1/assess/w1", Shadows.shadowOf(one.contentIntent).getSavedIntent().getDataString());
+    // An address outside the platform is never followed, and a weak connection opens the list.
+    Messages.news(app, "notice", "n2", c -> new JSONObject(java.util.Map.of("title", "Odd", "href", "https://example.com/x")));
+    Messages.news(app, "notice", "n3", c -> { throw new IOException("no connection"); });
+    assertEquals(2, shown().size());
+    for (Notification n : shown()) assertTrue(Shadows.shadowOf(n.contentIntent).getSavedIntent().getDataString().startsWith("https://learn.timeliberia.org/"));
+  }
+
+  @Test
   public void knowsWhichAddressesAreCalls() {
     assertEquals("c1", Calls.callIn("https://learn.timeliberia.org/call/c1"));
     assertNull(Calls.callIn("https://learn.timeliberia.org/dashboard"));

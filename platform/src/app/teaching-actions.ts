@@ -11,6 +11,7 @@ import { fileIds, FILES_PER_LESSON } from "@/lib/lesson-media";
 import { prisma } from "@/lib/db";
 import { livekitKeys } from "@/lib/livekit";
 import { youtubeId } from "@/lib/video";
+import { MOST_WEEKS, weekly } from "@/lib/weekly";
 import { formatDateTime } from "@/lib/format";
 import { classMemberIds, notify } from "@/lib/notify";
 import { classCan, type ClassTask } from "@/lib/permissions";
@@ -157,6 +158,47 @@ export async function unpublishLessonAction(form: FormData) {
   back(returnTo, "ok", "The lesson is a draft again. Students cannot see it until you publish it again.");
 }
 
+// Moves a module, or a lesson inside its module, one place up or down.
+export async function moveContentAction(form: FormData) {
+  const classId = String(form.get("classId") ?? "");
+  const returnTo = `/teach/${classId}/content`;
+  const { user, cls } = await requireStaff(classId, "content.edit");
+  const id = String(form.get("id") ?? ""), step = form.get("to") === "up" ? -1 : 1;
+  const modules = await prisma.module.findMany({ where: { courseId: cls.courseId }, orderBy: [{ sort: "asc" }, { id: "asc" }], select: { id: true, title: true, lessons: { orderBy: [{ sort: "asc" }, { id: "asc" }], select: { id: true, title: true } } } });
+  const isModule = modules.some((m) => m.id === id);
+  const list: { id: string; title: string }[] = isModule ? modules : modules.find((m) => m.lessons.some((l) => l.id === id))?.lessons ?? [];
+  const from = list.findIndex((x) => x.id === id), to = from + step;
+  if (from < 0) back(returnTo, "error", "That lesson or module no longer exists.");
+  if (to < 0 || to >= list.length) back(returnTo, "ok", "It is already at the end.");
+  const order = [...list];
+  [order[from], order[to]] = [order[to], order[from]];
+  // Every place is written again, so equal numbers from earlier can never leave two in one place.
+  await prisma.$transaction(order.map((x, sort) => isModule ? prisma.module.update({ where: { id: x.id }, data: { sort } }) : prisma.lesson.update({ where: { id: x.id }, data: { sort } })));
+  await audit({ actor: user, action: "content.moved", summary: `${user.name} moved "${list[from].title}" ${step < 0 ? "up" : "down"} in ${cls.course.title}`, entityType: isModule ? "module" : "lesson", entityId: id });
+  back(returnTo, "ok", `"${list[from].title}" was moved ${step < 0 ? "up" : "down"}.`);
+}
+
+// Changes a module's title. One without lessons can be removed.
+export async function changeModuleAction(form: FormData) {
+  const classId = String(form.get("classId") ?? "");
+  const returnTo = `/teach/${classId}/content`;
+  const { user, cls } = await requireStaff(classId, "content.edit");
+  const mod = await prisma.module.findFirst({ where: { id: String(form.get("id") ?? ""), courseId: cls.courseId } });
+  if (!mod) back(returnTo, "error", "That module no longer exists.");
+  if (form.get("remove") === "yes") {
+    // The condition is part of the deletion, so a lesson written in the same moment is not lost.
+    const gone = await prisma.module.deleteMany({ where: { id: mod.id, lessons: { none: {} } } });
+    if (!gone.count) back(returnTo, "error", "Only a module without lessons can be removed.");
+    await audit({ actor: user, action: "content.module_removed", summary: `${user.name} removed the empty module "${mod.title}" from ${cls.course.title}`, entityType: "module", entityId: mod.id });
+    back(returnTo, "ok", "Module removed.");
+  }
+  const title = text(120, "Give the module a title.").safeParse(value(form, "title"));
+  if (!title.success) back(returnTo, "error", firstProblem(title.error));
+  await prisma.module.update({ where: { id: mod.id }, data: { title: title.data } });
+  await audit({ actor: user, action: "content.module_renamed", summary: `${user.name} renamed the module "${mod.title}" to "${title.data}" in ${cls.course.title}`, entityType: "module", entityId: mod.id });
+  back(returnTo, "ok", "Module title saved.");
+}
+
 // Publishes every draft of the course at once. Nobody has to approve them first; academic leadership
 // and administrators look at new lessons afterwards (see review-actions.ts).
 export async function publishDraftsAction(form: FormData) {
@@ -185,25 +227,27 @@ const sessionSchema = z.object({
   // Times are entered and shown in Liberia time, which is the same as UTC.
   startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Choose the date and time.").transform((v) => new Date(`${v}:00Z`)),
   meetingUrl: link.optional(),
+  weeks: z.coerce.number().int("Choose a whole number of weeks.").min(1, "Choose at least one week.").max(MOST_WEEKS, `Choose up to ${MOST_WEEKS} weeks.`).default(1),
 });
 
 export async function createSessionAction(form: FormData) {
   const classId = String(form.get("classId") ?? "");
   const returnTo = `/teach/${classId}/sessions`;
   const { user, cls } = await requireStaff(classId, "sessions.manage");
-  const parsed = sessionSchema.safeParse({ title: value(form, "title"), kind: value(form, "kind"), startsAt: value(form, "startsAt"), meetingUrl: value(form, "meetingUrl") });
+  const parsed = sessionSchema.safeParse({ title: value(form, "title"), kind: value(form, "kind"), startsAt: value(form, "startsAt"), meetingUrl: value(form, "meetingUrl"), weeks: value(form, "weeks") });
   if (!parsed.success) back(returnTo, "error", firstProblem(parsed.error));
   const d = parsed.data;
   if (d.kind === "ONLINE" && !d.meetingUrl && !livekitKeys()) back(returnTo, "error", "An online session needs its meeting link.");
-  const session = await prisma.classSession.create({ data: { classId, title: d.title, kind: d.kind, startsAt: d.startsAt, meetingUrl: d.meetingUrl ?? null, createdById: user.id } });
-  await audit({ actor: user, action: "session.created", summary: `${user.name} scheduled "${d.title}" for ${classLabel(cls)}`, entityType: "session", entityId: session.id });
+  const [first] = await prisma.$transaction(weekly(d.title, d.startsAt, d.weeks).map((s) => prisma.classSession.create({ data: { classId, ...s, kind: d.kind, meetingUrl: d.meetingUrl ?? null, createdById: user.id } })));
+  const often = d.weeks > 1 ? `, every week for ${d.weeks} weeks` : "";
+  await audit({ actor: user, action: "session.created", summary: `${user.name} scheduled "${d.title}" for ${classLabel(cls)}${often}`, entityType: "session", entityId: first.id });
   await notify(await classMemberIds(classId), {
     title: `${d.kind === "ONLINE" ? "Live class" : "Practical session"}: ${d.title}`,
-    body: `${cls.course.title}, ${formatDateTime(d.startsAt)} (Liberia time).${d.meetingUrl ? " The link to join is on your class page." : d.kind === "ONLINE" ? " It is held in your classroom on TIME Learning." : ""}`,
+    body: `${cls.course.title}, ${formatDateTime(d.startsAt)} (Liberia time)${often}.${d.meetingUrl ? " The link to join is on your class page." : d.kind === "ONLINE" ? " It is held in your classroom on TIME Learning." : ""}`,
     href: `/learn/${classId}`,
   });
   await refreshClassTimes(classId);
-  back(returnTo, "ok", "Session added. Your students have been told.");
+  back(returnTo, "ok", d.weeks > 1 ? `${d.weeks} weekly sessions added. Your students have been told.` : "Session added. Your students have been told.");
 }
 
 // A session that will not happen, or was added with the wrong time. Once attendance is taken it stays.

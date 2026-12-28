@@ -28,6 +28,7 @@ The balance is due **8 weeks after your first payment**. If it is not paid by th
 - **Home** shows, for each class, your next lesson with a **Continue** button, work you still have to hand in with its due date, and the live sessions coming in the next two weeks.
 - Inside a lesson, **Previous lesson** and **Next lesson** take you through the course in order.
 - **My classes**, then **Open class**, shows your progress, lessons, assessments, announcements and coming sessions.
+- Tap **Listen** above a lesson and your phone reads it aloud, marking the part it is reading. **Slower** helps you follow. It uses no data.
 - If something is not clear, tap **I don't understand something** under the lesson and ask. Your classmates do not see who asked. The answer appears under the lesson and you are notified.
 - **Calendar** in the menu shows every live class and due date in one list.
 - About a day before work is due, you are reminded if you have not handed it in.

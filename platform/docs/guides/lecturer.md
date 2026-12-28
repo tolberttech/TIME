@@ -22,6 +22,8 @@
 
 **A new class:** your class page shows a short list, **Get your class ready**: say welcome, publish a lesson, plan a live class, set an assessment. It goes away when all four are done. **Calendar** in the menu shows every live class and due date of all your classes.
 
+**Less typing:** when you add a session, say for how many weeks it repeats and the whole term is added at once. In attendance, **Mark the rest present** leaves you only the absent ones to change. The arrows beside a lesson or module move it up or down, and **Rename** changes a module's title.
+
 **Questions about lessons:** under every lesson, students can tap **I don't understand something** and ask you. Their question appears on your home page and under **Questions** in the class. Only you and the class's staff see who asked. Tick the box to show the question and answer to the whole class, without the student's name. When several students ask about the same lesson, the page tells you to explain it again.
 
 **Writing a lesson so it reads well on a phone:**

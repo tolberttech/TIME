@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { createModuleAction, deleteLessonAction, publishDraftsAction, unpublishLessonAction } from "@/app/teaching-actions";
+import { changeModuleAction, createModuleAction, deleteLessonAction, publishDraftsAction, unpublishLessonAction } from "@/app/teaching-actions";
 import { Icon } from "@/components/icons";
 import { KindPill, TeachNav } from "@/components/learning";
+import { MoveButtons } from "@/components/move-buttons";
 import { Notices } from "@/components/notice";
 import { requireClassStaff } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
@@ -30,13 +31,28 @@ export default async function Content({ params, searchParams }: { params: Promis
         {drafts > 0 && <form action={publishDraftsAction}><input type="hidden" name="classId" value={id} /><button className="btn" type="submit">Publish {drafts === 1 ? "the draft lesson" : `all ${drafts} draft lessons`}</button></form>}
       </div>
 
-      {modules.map((m) => (
+      {modules.map((m, mi) => (
         <section className="stack" key={m.id} aria-label={m.title}>
-          <h2>{m.title}</h2>
+          <div className="row between">
+            <h2>{m.title}</h2>
+            <div className="row">
+              <MoveButtons classId={id} id={m.id} title={m.title} first={mi === 0} last={mi === modules.length - 1} />
+              <details className="rename">
+                <summary className="btn ghost sm">Rename</summary>
+                <form className="inline-form" action={changeModuleAction}>
+                  <input type="hidden" name="classId" value={id} /><input type="hidden" name="id" value={m.id} />
+                  <label className="skip" htmlFor={`m-${m.id}`}>New title for {m.title}</label>
+                  <input id={`m-${m.id}`} name="title" type="text" required maxLength={120} defaultValue={m.title} />
+                  <button className="btn sm" type="submit">Save</button>
+                  {m.lessons.length === 0 && <button className="btn danger sm" type="submit" name="remove" value="yes">Remove module</button>}
+                </form>
+              </details>
+            </div>
+          </div>
           <div tabIndex={0} className="table-wrap"><table>
             <thead><tr><th>Lesson</th><th>Kind</th><th>Status</th><th></th></tr></thead>
             <tbody>
-              {m.lessons.map((l) => {
+              {m.lessons.map((l, li) => {
                 const [cls2, label] = STATUS[l.status];
                 const tried = l.practice.map((q) => results.get(q.id) ?? { tried: 0, first: 0 });
                 const total = tried.reduce((n, t) => ({ tried: n.tried + t.tried, first: n.first + t.first }), { tried: 0, first: 0 });
@@ -48,6 +64,7 @@ export default async function Content({ params, searchParams }: { params: Promis
                     <td><span className={`pill ${cls2}`}>{label}</span></td>
                     <td>
                       <div className="row">
+                        <MoveButtons classId={id} id={l.id} title={l.title} first={li === 0} last={li === m.lessons.length - 1} />
                         <Link className="btn ghost sm" href={`/teach/${id}/content/${l.id}`} aria-label={`Edit ${l.title}`}>Edit</Link>
                         <Link className="btn ghost sm" href={`/teach/${id}/content/${l.id}/practice`} aria-label={`Practice questions for ${l.title}`}>Practice ({l.practice.length})</Link>
                         {l.status === "DRAFT" && <form action={deleteLessonAction}><input type="hidden" name="classId" value={id} /><input type="hidden" name="lessonId" value={l.id} /><button className="btn ghost sm" type="submit">Delete</button></form>}
