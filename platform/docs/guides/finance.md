@@ -8,6 +8,8 @@ You work from **Finance** in the menu. Approvals and the help desk are under **A
 
 **Payment details:** enter TIME's Mobile Money number and name, and the bank account details. Students see exactly what you enter here under **How to pay**. Check every digit.
 
+**Reminders:** a week before a balance is due, the platform reminds the student once, with the amount and the date. If you approve more time, they are reminded again a week before the new date.
+
 ## Each day
 
 1. Open **Payments**. Each entry is a payment a student says they have made, with the amount and the reference.
