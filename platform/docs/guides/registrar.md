@@ -2,6 +2,8 @@
 
 You work from **Administration** in the menu.
 
+**Your home page** shows **Waiting for you**: everything you need to decide or answer, each one tap away. **Find** looks for a person, a class or a page by any part of the name.
+
 ## Before each intake
 
 Intakes open by themselves. You only check the setup and close what will not run.
