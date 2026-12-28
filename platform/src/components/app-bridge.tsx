@@ -18,6 +18,7 @@ export function AppBridge({ push }: { push: AppConfig | null }) {
         if (said.type === "token") void fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: said.token }) }).catch(() => {});
         if (said.type === "call") window.dispatchEvent(new Event("time-call"));
         if (said.type === "alarms") window.dispatchEvent(new CustomEvent("time-alarms", { detail: said.exact }));
+        if (said.type === "spoke") window.dispatchEvent(new CustomEvent("time-spoke", { detail: { id: said.id, ok: said.ok } }));
         // A new message while the app is in front: the count on Messages follows.
         if (said.type === "message" && !location.pathname.startsWith("/call/")) router.refresh();
       } catch { /* not for us */ }

@@ -64,6 +64,7 @@ public class WebActivity extends Activity {
   private PermissionRequest capture;
   private volatile Consumer<String> page;
   private boolean inCall;
+  private Speech speech;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override
@@ -111,6 +112,7 @@ public class WebActivity extends Activity {
         // A new page: the last one's line is closed, and any call it had is over.
         page = null;
         inCall(false);
+        if (speech != null) speech.hush();
       }
 
       @Override
@@ -223,6 +225,13 @@ public class WebActivity extends Activity {
         case "alarms":
           answer.accept("{\"type\":\"alarms\",\"exact\":" + Reminders.onTime(this) + "}");
           break;
+        case "speak":
+          if (speech == null) speech = new Speech(this, this::spoke);
+          speech.say(said.optString("id"), said.optString("text"), (float) said.optDouble("rate", 1));
+          break;
+        case "hush":
+          if (speech != null) speech.hush();
+          break;
         case "alarms-allow":
           allowAlarms();
           break;
@@ -231,6 +240,11 @@ public class WebActivity extends Activity {
     } catch (JSONException e) {
       // A newer platform may say things this version does not know.
     }
+  }
+
+  /** Tells the page that one piece of a lesson was read aloud, or could not be. */
+  private void spoke(String id, boolean ok) {
+    tellShown("{\"type\":\"spoke\",\"id\":" + JSONObject.quote(id) + ",\"ok\":" + ok + "}");
   }
 
   /** Opens Android's own page where the person lets the app remind them exactly on time. */
@@ -293,6 +307,7 @@ public class WebActivity extends Activity {
   @Override
   protected void onDestroy() {
     if (inCall) inCall(false);
+    if (speech != null) speech.close();
     if (web != null) web.destroy();
     super.onDestroy();
   }

@@ -1407,3 +1407,7 @@ html.app .chat-screen > .room-replying { margin-inline: 8px; }
 .rename[open] { flex-basis: 100%; }
 .rename .inline-form { margin-top: 8px; }
 .move .btn:disabled { cursor: default; opacity: .35; }
+.listen { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; top: 8px; z-index: 5; width: fit-content; }
+.listen .btn.ghost { background: #fff; }
+.listen .btn[aria-pressed="true"] { background: var(--olive-soft); border-color: var(--olive-deep); }
+.being-read { background: var(--olive-soft); border-radius: 6px; box-shadow: 0 0 0 6px var(--olive-soft); }

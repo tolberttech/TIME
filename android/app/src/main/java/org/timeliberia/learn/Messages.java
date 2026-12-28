@@ -17,10 +17,12 @@ import org.json.JSONObject;
 
 /**
  * New messages while the app is closed: one notification for each chat, saying who wrote and not
- * what. As with calls, Google carries only the chat's id and the app asks the platform for the rest.
+ * what. Other notifications show their title only. As with calls, Google carries only the chat's id and the app asks the platform for the rest.
  */
 final class Messages {
   static final String CHANNEL = "messages";
+  /** Marks, answers, payments, work due and other news. */
+  static final String NEWS_CHANNEL = "news";
   private static final int NEW = 4;
   private static final String SOUNDED = "sounded";
   /** Several messages in a row make one sound. */
@@ -39,8 +41,12 @@ final class Messages {
     }
     // With the app open in front, the platform shows the count on Messages.
     if (WebActivity.tellShown("{\"type\":\"message\"}")) return;
-    show(context, news.optString("title", context.getString(R.string.app_name)), news.optString("text", "You have a new message"),
-        ("room".equals(type) ? "/classroom/" : "/messages/") + id);
+    boolean notice = "notice".equals(type);
+    String path = ("room".equals(type) ? "/classroom/" : "/messages/") + id;
+    // A notification can be about any page of the platform.
+    if (notice) path = news.optString("href").startsWith("/") ? news.optString("href") : "/notifications";
+    show(context, notice ? NEWS_CHANNEL : CHANNEL, news.optString("title", context.getString(R.string.app_name)),
+        news.optString("text", notice ? "You have something new" : "You have a new message"), path);
   }
 
   static JSONObject whatIsNew(Context context, String type, String id) throws IOException, JSONException {
@@ -49,7 +55,7 @@ final class Messages {
   }
 
   @SuppressLint("MissingPermission")
-  private static void show(Context context, String title, String text, String path) {
+  private static void show(Context context, String channel, String title, String text, String path) {
     if (!Calls.mayNotify(context)) return;
     Calls.channels(context);
     NotificationManager to = Calls.manager(context);
@@ -64,12 +70,12 @@ final class Messages {
     PendingIntent open = PendingIntent.getActivity(context, path.hashCode(),
         new Intent(Intent.ACTION_VIEW, Uri.parse("https://" + WebActivity.HOST + path), context, WebActivity.class),
         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-    Notification news = new NotificationCompat.Builder(context, CHANNEL)
+    Notification news = new NotificationCompat.Builder(context, channel)
         .setSmallIcon(R.drawable.ic_notification)
         .setColor(Color.parseColor("#435E25"))
         .setContentTitle(title)
         .setContentText(text)
-        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+        .setCategory(CHANNEL.equals(channel) ? NotificationCompat.CATEGORY_MESSAGE : NotificationCompat.CATEGORY_STATUS)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .setDefaults(NotificationCompat.DEFAULT_ALL)
         .setOnlyAlertOnce(again)

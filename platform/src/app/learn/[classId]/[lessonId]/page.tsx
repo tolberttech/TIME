@@ -5,6 +5,7 @@ import { LearnNav } from "@/components/class-front";
 import { Icon } from "@/components/icons";
 import { KindPill, LessonBody } from "@/components/learning";
 import { LessonFiles } from "@/components/lesson-files";
+import { Listen } from "@/components/listen";
 import { LessonQuestions } from "@/components/lesson-questions";
 import { Notices } from "@/components/notice";
 import { Practice } from "@/components/practice";
@@ -49,6 +50,7 @@ export default async function LessonPage({ params, searchParams }: { params: Pro
         <Notices params={await searchParams} />
       </div>
       {video && <LessonVideo embedUrl={youtubeEmbedUrl(video)} watchUrl={lesson.videoUrl!} title={lesson.title} />}
+      <Listen key={`listen-${lessonId}`} />
       <div className="lesson-paper"><LessonBody text={lesson.body} /></div>
       <LessonFiles files={asRefs(lesson.files)} />
       {lesson.resourceUrl && <p><a className="btn ghost" href={lesson.resourceUrl} target="_blank" rel="noopener noreferrer">Open the notes, slides or audio for this lesson</a></p>}
