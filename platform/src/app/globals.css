@@ -1400,3 +1400,10 @@ html.app .chat-screen > .room-replying { margin-inline: 8px; }
 .find-box > svg { flex: none; color: var(--olive-deep); }
 .find-box input[type="search"] { flex: 1; min-width: 0; border: 0; box-shadow: none; outline: 0; background: none; padding: 8px 0; }
 .find-box .btn { border-radius: 999px; }
+.move { display: inline-flex; gap: 4px; }
+.move .btn { min-width: 40px; padding-inline: 10px; font-size: 1rem; }
+.rename > summary { list-style: none; }
+.rename > summary::-webkit-details-marker { display: none; }
+.rename[open] { flex-basis: 100%; }
+.rename .inline-form { margin-top: 8px; }
+.move .btn:disabled { cursor: default; opacity: .35; }
