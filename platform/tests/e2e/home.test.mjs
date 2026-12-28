@@ -100,6 +100,12 @@ test("the lecturer's class list flags students who need attention, and says why"
   // Ben handed the work in and has no attendance marked, but has done no lessons.
   assert.match(benRow, /Behind on lessons: 0 of 3/);
   assert.ok(!/Missed|Attendance \d/.test(benRow));
+  // One tap opens a message to both of them, with words to start from, sent to each privately.
+  await section.locator('a:has-text("Write to these 2 students")').click();
+  await leo.waitForURL("**/messages/new?*");
+  assert.match(await leo.inputValue("#body"), /fallen behind in QuickBooks/);
+  await leo.click('button:has-text("Send message")');
+  await leo.locator('.notice.ok:has-text("Sent to 2 people")').waitFor();
   assert.deepEqual(leo.problems, []);
   await leo.context().close();
 });

@@ -38,7 +38,10 @@ export default async function TeachClass({ params, searchParams }: { params: Pro
     lessonsDone: e.progress.filter((x) => expected.has(x.lessonId)).length,
     missedWork: overdue.filter((a) => !a.submissions.some((s) => s.enrolmentId === e.id)).length,
   })]));
-  const flagged = enrolments.filter((e) => reasons.get(e.id)!.length > 0).length;
+  const behind = enrolments.filter((e) => reasons.get(e.id)!.length > 0);
+  const flagged = behind.length;
+  // The new message page, with these students chosen and words to start from. Each gets it privately.
+  const writeToBehind = `/messages/new?${new URLSearchParams([...behind.map((e) => ["to", e.userId]), ["body", `Hello. I noticed you have fallen behind in ${cls.course.title}. Is anything making it difficult? Write back to me and we will find a way to catch up.`]])}`;
   const practicals = lessons.filter((l) => l.kind === "PRACTICAL");
   return (
     <div className="stack lg">
@@ -75,7 +78,10 @@ export default async function TeachClass({ params, searchParams }: { params: Pro
           </details>
         )}
         {enrolments.length > 0 && (flagged > 0
-          ? <p className="notice info" role="status">{flagged} {flagged === 1 ? "student needs" : "students need"} your attention. The last column says why.</p>
+          ? <>
+              <p className="notice info" role="status">{flagged} {flagged === 1 ? "student needs" : "students need"} your attention. The last column says why.</p>
+              <p><Link className="btn sm" href={writeToBehind}><Icon name="chat" size={16} />Write to {flagged === 1 ? "this student" : `these ${flagged} students`}</Link></p>
+            </>
           : <p className="small muted">No student is flagged for low attendance, falling behind on lessons or missed work.</p>)}
         <div tabIndex={0} className="table-wrap"><table>
           <thead><tr><th>Student</th><th>Student number</th><th>Phone</th><th>Online lessons</th><th>Practical</th><th>Attendance</th><th>Needs attention</th><th><span className="skip">Message</span></th></tr></thead>
