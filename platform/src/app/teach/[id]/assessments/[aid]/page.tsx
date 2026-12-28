@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addQuestionAction, deleteQuestionAction, resetAttemptAction, setAssessmentStatusAction } from "@/app/assessment-actions";
+import { addQuestionAction, copyAssessmentAction, deleteQuestionAction, resetAttemptAction, saveGuideAction, setAssessmentStatusAction } from "@/app/assessment-actions";
+import { GuideTable } from "@/components/marking-guide";
 import { Notices } from "@/components/notice";
 import { QuestionAnswers, QuestionFields } from "@/components/question-fields";
+import { classLabel } from "@/lib/academics";
 import { requireClassStaff } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { CATEGORY_LABEL } from "@/lib/grading";
+import { asGuide, guideText } from "@/lib/marking-guide";
 
 export const metadata = { title: "Assessment" };
 
@@ -14,10 +17,14 @@ const STATUS = { DRAFT: ["plain", "Draft"], OPEN: ["ok", "Open"], CLOSED: ["bad"
 
 export default async function AssessmentPage({ params, searchParams }: { params: Promise<{ id: string; aid: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id, aid } = await params;
-  await requireClassStaff(id, "assessments.manage");
+  const { user, access } = await requireClassStaff(id, "assessments.manage");
   const a = await prisma.assessment.findFirst({ where: { id: aid, classId: id }, include: { questions: { orderBy: { sort: "asc" } }, submissions: true } });
   if (!a) notFound();
   const enrolments = await prisma.enrolment.findMany({ where: { classId: id, status: "ACTIVE" }, include: { user: true }, orderBy: { user: { name: "asc" } } });
+  // Where a copy can go: the classes this person teaches, or any class for an administrator.
+  const places = await prisma.courseClass.findMany({ where: { status: { not: "ENDED" }, ...(access === "ADMIN" ? {} : { staff: { some: { userId: user.id, role: "LECTURER" } } }) }, include: { course: true, intake: true }, orderBy: { course: { title: "asc" } } });
+  const guide = asGuide(a.guide);
+  const begun = a.submissions.some((s) => s.score !== null);
   const subs = new Map(a.submissions.map((s) => [s.enrolmentId, s]));
   const hidden = <><input type="hidden" name="classId" value={id} /><input type="hidden" name="assessmentId" value={aid} /></>;
   return (
@@ -55,6 +62,23 @@ export default async function AssessmentPage({ params, searchParams }: { params:
         </section>
       )}
 
+      {a.kind !== "QUIZ" && (
+        <section className="stack" aria-labelledby="guide-h">
+          <h2 id="guide-h">Marking guide</h2>
+          {guide ? <div className="card"><GuideTable guide={guide} /></div> : <p className="muted">Say what earns marks. Students see it before they start, and you mark each part.</p>}
+          {begun ? <p className="muted small">The guide cannot change now that marks have been given.</p> : (
+            <details>
+              <summary>{guide ? "Change the marking guide" : "Add a marking guide"}</summary>
+              <form className="card form" action={saveGuideAction} style={{ marginTop: 10 }}>
+                {hidden}
+                <div className="field"><label htmlFor="guide">One part on each line, with its marks</label><textarea id="guide" name="guide" rows={5} maxLength={3000} defaultValue={guide ? guideText(guide) : ""} placeholder={"Neat stitching = 5\nCorrect size = 10\nFinished on time = 5"} aria-describedby="guide-hint" /><span className="hint" id="guide-hint">The assessment will be out of the total. Leave it empty to have no guide.</span></div>
+                <div><button className="btn ghost" type="submit">Save the guide</button></div>
+              </form>
+            </details>
+          )}
+        </section>
+      )}
+
       <section className="stack" aria-labelledby="work-h">
         <h2 id="work-h">Students' work</h2>
         <div tabIndex={0} className="table-wrap"><table>
@@ -89,6 +113,16 @@ export default async function AssessmentPage({ params, searchParams }: { params:
             {enrolments.length === 0 && <tr><td colSpan={4}>No students are enrolled yet.</td></tr>}
           </tbody>
         </table></div>
+      </section>
+
+      <section className="stack" aria-labelledby="copy-h">
+        <h2 id="copy-h">Use it again</h2>
+        <form className="card form" action={copyAssessmentAction}>
+          {hidden}
+          <p className="muted small">Makes a draft copy with its instructions{a.kind === "QUIZ" ? " and questions" : guide ? " and marking guide" : ""}. Students&apos; work and the due date are not copied.</p>
+          <div className="field"><label htmlFor="to">Copy it to</label><select id="to" name="to" required defaultValue={id}>{places.map((c) => <option key={c.id} value={c.id}>{classLabel(c)}{c.id === id ? " (this class)" : ""}</option>)}</select></div>
+          <div><button className="btn ghost" type="submit">Make a copy</button></div>
+        </form>
       </section>
     </div>
   );

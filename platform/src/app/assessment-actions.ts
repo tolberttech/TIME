@@ -9,6 +9,9 @@ import { classAccess } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
 import { accessProblem, feeStatusOf } from "@/lib/fees-data";
 import { CATEGORY_LABEL, computeMarks, isLate, missingParts, scoreQuiz } from "@/lib/grading";
+import { Prisma } from "@/generated/prisma/client";
+import { fileIds, FILES_PER_WORK } from "@/lib/lesson-media";
+import { asGuide, readGuide, readParts, total } from "@/lib/marking-guide";
 import { classMemberIds, notify } from "@/lib/notify";
 import { classCan } from "@/lib/permissions";
 import { readQuestion } from "@/lib/question-form";
@@ -123,6 +126,43 @@ export async function deleteQuestionAction(form: FormData) {
 
 // ---- Marking ----
 
+// The marking guide for written, paper and practical work. The assessment is out of its total.
+export async function saveGuideAction(form: FormData) {
+  const classId = String(form.get("classId") ?? "");
+  const id = String(form.get("assessmentId") ?? "");
+  const returnTo = `/teach/${classId}/assessments/${id}`;
+  const { user } = await requireMarker(classId);
+  const a = await prisma.assessment.findFirst({ where: { id, classId, kind: { not: "QUIZ" } } });
+  if (!a) back(`/teach/${classId}/assessments`, "error", "That assessment is not in this class.");
+  if (await prisma.submission.count({ where: { assessmentId: id, score: { not: null } } })) back(returnTo, "error", "The guide cannot change now that marks have been given.");
+  const read = readGuide(String(form.get("guide") ?? ""));
+  if ("error" in read) back(returnTo, "error", read.error);
+  const { guide } = read;
+  await prisma.assessment.update({ where: { id }, data: guide.length ? { guide, maxScore: total(guide) } : { guide: Prisma.DbNull } });
+  await audit({ actor: user, action: "assessment.guide_saved", summary: `${user.name} ${guide.length ? "set the marking guide" : "removed the marking guide"} for "${a.title}"`, entityType: "assessment", entityId: id });
+  back(returnTo, "ok", guide.length ? `Marking guide saved. The assessment is out of ${total(guide)}.` : "Marking guide removed.");
+}
+
+// Copies an assessment, with its questions and guide, as a draft in a class this person teaches.
+export async function copyAssessmentAction(form: FormData) {
+  const classId = String(form.get("classId") ?? "");
+  const id = String(form.get("assessmentId") ?? "");
+  await requireMarker(classId);
+  const a = await prisma.assessment.findFirst({ where: { id, classId }, include: { questions: { orderBy: { sort: "asc" } } } });
+  if (!a) back(`/teach/${classId}/assessments`, "error", "That assessment is not in this class.");
+  const to = String(form.get("to") ?? "");
+  const { user, cls } = await requireMarker(to);
+  const copy = await prisma.assessment.create({
+    data: {
+      classId: to, title: to === classId ? `${a.title.slice(0, 133)} (copy)` : a.title, category: a.category, kind: a.kind, instructions: a.instructions, maxScore: a.maxScore, timeLimitMinutes: a.timeLimitMinutes,
+      ...(a.guide ? { guide: a.guide } : {}),
+      questions: { create: a.questions.map(({ type, text, options, correctIndex, accepted, points, sort }) => ({ type, text, options, correctIndex, accepted, points, sort })) },
+    },
+  });
+  await audit({ actor: user, action: "assessment.created", summary: `${user.name} copied "${a.title}" to ${classLabel(cls)}`, entityType: "assessment", entityId: copy.id });
+  back(`/teach/${to}/assessments/${copy.id}`, "ok", `This is the copy for ${classLabel(cls)}. It is a draft: check it, then open it to students.`);
+}
+
 const markSchema = z.object({
   score: z.coerce.number("Enter the marks as a number.").min(0, "Marks cannot be below zero."),
   feedback: z.string().trim().max(2000, "Keep the feedback under 2,000 characters.").optional(),
@@ -144,7 +184,10 @@ export async function markAction(form: FormData) {
   const locked = await lockReason(classId, enrolmentId);
   if (locked) back(returnTo, "error", locked);
 
-  const parsed = markSchema.safeParse({ score: value(form, "score"), feedback: value(form, "feedback"), reason: value(form, "reason") });
+  const guide = asGuide(a.guide);
+  const given = guide ? readParts(guide, guide.map((_, i) => value(form, `part-${i}`))) : null;
+  if (given && "error" in given) back(returnTo, "error", given.error);
+  const parsed = markSchema.safeParse({ score: given ? given.score : value(form, "score"), feedback: value(form, "feedback"), reason: value(form, "reason") });
   if (!parsed.success) back(returnTo, "error", firstProblem(parsed.error));
   const { score, feedback, reason } = parsed.data;
   if (score > a.maxScore) back(returnTo, "error", `Marks cannot be more than ${a.maxScore}.`);
@@ -155,7 +198,7 @@ export async function markAction(form: FormData) {
   // Changing a mark that was already given needs a reason, and the reason is recorded.
   if (changing && (!reason || reason.length < 5)) back(returnTo, "error", "Give a reason for changing a mark that was already recorded.");
 
-  const data = { score, feedback: feedback ?? null, gradedById: user.id, gradedAt: new Date() };
+  const data = { score, parts: given ? given.parts : [], feedback: feedback ?? null, gradedById: user.id, gradedAt: new Date() };
   await prisma.submission.upsert({
     where: { assessmentId_enrolmentId: { assessmentId, enrolmentId } },
     create: { assessmentId, enrolmentId, submittedAt: new Date(), ...data },
@@ -168,7 +211,11 @@ export async function markAction(form: FormData) {
       : `${user.name} gave ${enrolment.user.name} ${score} of ${a.maxScore} for "${a.title}"`,
     entityType: "submission", entityId: `${assessmentId}:${enrolmentId}`, meta: { from: existing?.score ?? null, to: score, reason: reason ?? null },
   });
-  back(`/teach/${classId}/assessments/${assessmentId}`, "ok", `${enrolment.user.name}: ${score} of ${a.maxScore} saved.`);
+  const saved = `${enrolment.user.name}: ${score} of ${a.maxScore} saved.`;
+  // The work that has waited longest comes next.
+  const next = form.get("next") === "yes" ? await prisma.submission.findFirst({ where: { assessmentId, submittedAt: { not: null }, score: null, enrolment: { status: "ACTIVE" } }, orderBy: { submittedAt: "asc" }, select: { enrolmentId: true } }) : null;
+  if (next) back(`/teach/${classId}/assessments/${assessmentId}/mark/${next.enrolmentId}`, "ok", `${saved} Here is the next one.`);
+  back(`/teach/${classId}/assessments/${assessmentId}`, "ok", saved);
 }
 
 export async function resetAttemptAction(form: FormData) {
@@ -259,7 +306,7 @@ async function openAssessment(classId: string, assessmentId: string, kind: "WRIT
 }
 
 const writtenSchema = z.object({
-  text: z.string().trim().min(20, "Write your answer (at least 20 characters).").max(20000, "Keep your answer under 20,000 characters."),
+  text: z.string().trim().max(20000, "Keep your answer under 20,000 characters."),
   link: link.optional(),
 });
 
@@ -271,14 +318,25 @@ export async function submitWrittenAction(form: FormData) {
   const a = await openAssessment(classId, assessmentId, "WRITTEN", returnTo);
   const parsed = writtenSchema.safeParse({ text: form.get("text"), link: value(form, "link") });
   if (!parsed.success) back(returnTo, "error", firstProblem(parsed.error));
+  const files = fileIds(value(form, "files")).slice(0, FILES_PER_WORK);
+  if (parsed.data.text.length < 20 && !files.length) back(returnTo, "error", "Write your answer (at least 20 characters), or add a photo or file.");
   const existing = await prisma.submission.findUnique({ where: { assessmentId_enrolmentId: { assessmentId, enrolmentId: enrolment.id } } });
   if (existing?.score !== null && existing?.score !== undefined) back(returnTo, "error", "This work has been marked and can no longer be changed.");
-  const data = { text: parsed.data.text, link: parsed.data.link ?? null, submittedAt: new Date() };
-  await prisma.submission.upsert({
-    where: { assessmentId_enrolmentId: { assessmentId, enrolmentId: enrolment.id } },
-    create: { assessmentId, enrolmentId: enrolment.id, ...data },
-    update: data,
+  const data = { text: parsed.data.text || null, link: parsed.data.link ?? null, submittedAt: new Date() };
+  const missing = await prisma.$transaction(async (tx) => {
+    // The files must be this student's own: new ones, or those already in this work.
+    const mine = await tx.lessonFile.findMany({ where: { id: { in: files }, uploaderId: user.id, ready: true, lessonId: null, OR: [{ submissionId: null }, ...(existing ? [{ submissionId: existing.id }] : [])] }, select: { id: true } });
+    if (mine.length !== files.length) return true;
+    const sub = await tx.submission.upsert({
+      where: { assessmentId_enrolmentId: { assessmentId, enrolmentId: enrolment.id } },
+      create: { assessmentId, enrolmentId: enrolment.id, ...data },
+      update: data,
+    });
+    await tx.lessonFile.deleteMany({ where: { submissionId: sub.id, id: { notIn: files } } });
+    for (const [sort, id] of files.entries()) await tx.lessonFile.update({ where: { id }, data: { submissionId: sub.id, sort } });
+    return false;
   });
+  if (missing) back(returnTo, "error", "One of your files is no longer here. Please add it again.");
   await audit({ actor: user, action: "assessment.submitted", summary: `${user.name} handed in "${a.title}" (${enrolment.class.course.title})`, entityType: "assessment", entityId: assessmentId });
   back(returnTo, "ok", "Your work has been handed in. You can change it until it is marked or the assessment closes.");
 }

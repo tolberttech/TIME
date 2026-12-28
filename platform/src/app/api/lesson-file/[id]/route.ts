@@ -21,7 +21,7 @@ export async function PUT(request: Request, { params }: Params) {
   if (!user) return no(401, "Please sign in again.");
   const { id } = await params;
   const n = Number(new URL(request.url).searchParams.get("n"));
-  const file = await prisma.lessonFile.findFirst({ where: { id, uploaderId: user.id, lessonId: null, ready: false } });
+  const file = await prisma.lessonFile.findFirst({ where: { id, uploaderId: user.id, lessonId: null, submissionId: null, ready: false } });
   if (!file) return no(404, "That file is no longer here. Please add it again.");
   const last = partsOf(file.size) - 1;
   if (!Number.isInteger(n) || n < 0 || n > last) return no(400, "That file could not be read.");
@@ -43,19 +43,19 @@ export async function PUT(request: Request, { params }: Params) {
   return Response.json({ ready });
 }
 
-// Takes back a file that is not in a lesson yet.
+// Takes back a file that is not in a lesson or handed in yet.
 export async function DELETE(request: Request, { params }: Params) {
   if (!fromHere(request)) return no(403, "Not allowed.");
   const user = await getCurrentUser();
   if (!user) return no(401, "Please sign in again.");
-  await prisma.lessonFile.deleteMany({ where: { id: (await params).id, uploaderId: user.id, lessonId: null } });
+  await prisma.lessonFile.deleteMany({ where: { id: (await params).id, uploaderId: user.id, lessonId: null, submissionId: null } });
   return Response.json({ ok: true });
 }
 
 export async function GET(request: Request, { params }: Params) {
   const user = await getCurrentUser();
   if (!user) return new Response(null, { status: 401 });
-  const file = await prisma.lessonFile.findFirst({ where: { id: (await params).id, ready: true }, include: { lesson: { select: { status: true, module: { select: { courseId: true } } } } } });
+  const file = await prisma.lessonFile.findFirst({ where: { id: (await params).id, ready: true }, include: { lesson: { select: { status: true, module: { select: { courseId: true } } } }, submission: { select: { enrolment: { select: { userId: true, classId: true } } } } } });
   if (!file || !(await maySeeLessonFile(user, file))) return new Response(null, { status: 404 });
   const headers: Record<string, string> = {
     "Content-Type": file.mime,

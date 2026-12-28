@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { OldApp, RecordingBar, shrink, useRecorder } from "@/components/recorder";
 import { clockOf } from "@/lib/chat-media";
-import { DOCUMENT_ACCEPT, FILES_PER_LESSON, KIND_LABEL, lessonFileUrl, MAX_SIZE, PART, partsOf, RECORDING_SECONDS, sizeOf, type LessonFileKind, type LessonFileRef } from "@/lib/lesson-media";
+import { DOCUMENT_ACCEPT, FILES_PER_LESSON, FILES_PER_WORK, KIND_LABEL, lessonFileUrl, MAX_SIZE, PART, partsOf, RECORDING_SECONDS, sizeOf, WORK_MAX_SIZE, type LessonFileKind, type LessonFileRef } from "@/lib/lesson-media";
 
 type Item = LessonFileRef & { key: string; done: number };
 const LOST = "The connection was lost. Please add the file again.";
@@ -16,8 +16,9 @@ async function ask(url: string, init: RequestInit): Promise<{ id?: string; ready
   return data;
 }
 
-// The files being added to a lesson. Each is sent as soon as it is chosen, a part at a time.
-export function useLessonUploads(initial: LessonFileRef[] = []) {
+// The files being added to a lesson, or handed in for the assessment "work". Each is sent as soon as it is chosen, a part at a time.
+export function useLessonUploads(initial: LessonFileRef[] = [], work?: string) {
+  const most = work ? FILES_PER_WORK : FILES_PER_LESSON, sizes = work ? WORK_MAX_SIZE : MAX_SIZE;
   const [items, setItems] = useState<Item[]>(() => initial.map((f) => ({ ...f, key: f.id, done: 1 })));
   const [problem, setProblem] = useState<string | null>(null);
   const kept = useRef(new Set(initial.map((f) => f.id)));
@@ -26,7 +27,7 @@ export function useLessonUploads(initial: LessonFileRef[] = []) {
 
   async function add(kind: LessonFileKind, source: Blob, name: string, extra: { seconds?: number; wave?: string } = {}) {
     setProblem(null);
-    if (count.current >= FILES_PER_LESSON) return setProblem(`A lesson can have up to ${FILES_PER_LESSON} files.`);
+    if (count.current >= most) return setProblem(work ? `You can hand in up to ${most} files.` : `A lesson can have up to ${most} files.`);
     const key = crypto.randomUUID();
     count.current++;
     const drop = () => { count.current--; setItems((list) => list.filter((i) => i.key !== key)); };
@@ -36,10 +37,10 @@ export function useLessonUploads(initial: LessonFileRef[] = []) {
         file = await shrink(source as File).catch(() => { throw Object.assign(new Error("That photo could not be opened. Try another one."), { told: true }); });
         name = `${name.replace(/\.\w+$/, "")}.jpg`;
       }
-      if (file.size > MAX_SIZE[kind]) throw Object.assign(new Error(`That ${KIND_LABEL[kind].toLowerCase()} is ${sizeOf(file.size)}. The most is ${sizeOf(MAX_SIZE[kind])}.${kind === "video" ? " Put longer videos on YouTube and paste the link in the lesson." : ""}`), { told: true });
+      if (file.size > sizes[kind]) throw Object.assign(new Error(`That ${KIND_LABEL[kind].toLowerCase()} is ${sizeOf(file.size)}. The most is ${sizeOf(sizes[kind])}.${kind === "video" ? " Put longer videos on YouTube and paste the link in the lesson." : ""}`), { told: true });
       const seconds = extra.seconds ?? 0, wave = extra.wave ?? "";
       setItems((list) => [...list, { key, id: "", kind, name, size: file.size, seconds, wave, done: 0 }]);
-      const { id } = await ask("/api/lesson-file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, name, size: file.size, seconds, wave }) });
+      const { id } = await ask("/api/lesson-file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, name, size: file.size, seconds, wave, work }) });
       const parts = partsOf(file.size);
       for (let n = 0; n < parts; n++) {
         if (gone.current.has(key)) { void fetch(lessonFileUrl(id!), { method: "DELETE" }).catch(() => {}); return; }
@@ -86,7 +87,7 @@ export const KindIcon = ({ kind }: { kind: LessonFileKind }) => <svg viewBox="0 
 const ACCEPT = { photo: "image/*", document: DOCUMENT_ACCEPT, video: "video/*" } as const;
 
 // The buttons that add a photo, document, video or recording.
-export function AddFiles({ uploads, onChosen }: { uploads: Uploads; onChosen?: () => void }) {
+export function AddFiles({ uploads, onChosen, kinds = ["photo", "document", "video"], label = "Add files to the lesson" }: { uploads: Uploads; onChosen?: () => void; kinds?: ("photo" | "document" | "video")[]; label?: string }) {
   const pickers = useRef<Partial<Record<LessonFileKind, HTMLInputElement | null>>>({});
   const { recording, record, stop } = useRecorder({
     limit: RECORDING_SECONDS,
@@ -99,8 +100,8 @@ export function AddFiles({ uploads, onChosen }: { uploads: Uploads; onChosen?: (
     onProblem: uploads.setProblem,
   });
   return (
-    <div className="add-files" role="group" aria-label="Add files to the lesson">
-      {(["photo", "document", "video"] as const).map((kind) => (
+    <div className="add-files" role="group" aria-label={label} style={{ gridTemplateColumns: `repeat(${kinds.length + 1}, 1fr)` }}>
+      {kinds.map((kind) => (
         <span key={kind}>
           <input ref={(el) => { pickers.current[kind] = el; }} type="file" className="file-hidden" tabIndex={-1} accept={ACCEPT[kind]} aria-label={`Choose a ${kind}`} multiple={kind !== "video"}
             onChange={(e) => { for (const f of e.target.files ?? []) void uploads.add(kind, f, f.name); e.target.value = ""; onChosen?.(); }} />
