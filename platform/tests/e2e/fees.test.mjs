@@ -86,7 +86,7 @@ test("a reported payment does not count until finance confirms it, and one trans
 
 test("finance confirms the payment: a receipt is issued, the balance drops and the class opens", async () => {
   const fiona = await as(ctx, finance, DESK);
-  assert.match(await fiona.locator('a.tile[href="/admin/approvals"]').innerText(), /^0\b/);
+  assert.equal(await fiona.locator('.todo-list a[href="/admin/approvals"]').count(), 0);
   await fiona.goto(`${URL_BASE}/finance`);
   assert.match(await fiona.locator('a.tile[href="/finance/payments"]').innerText(), /^1\b/);
   await fiona.goto(`${URL_BASE}/finance/payments`);

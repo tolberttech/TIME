@@ -11,13 +11,23 @@ export const mayAddLessonFiles = (role: Role) => role === "LECTURER" || role ===
 // LESSON_FILES_MB in Vercel's settings changes it, for example after moving to a larger database plan.
 export const libraryRoom = () => (Number(process.env.LESSON_FILES_MB) || 400) * 1024 * 1024;
 
+// Students' work shares that room and may fill only part of it, so lessons always keep some.
+export const workRoom = () => Math.min(libraryRoom(), (Number(process.env.STUDENT_FILES_MB) || 150) * 1024 * 1024);
+
 export const FILE_FIELDS = { id: true, kind: true, name: true, size: true, seconds: true, wave: true } as const;
 export const withFiles = { files: { where: { ready: true }, orderBy: { sort: "asc" as const }, select: FILE_FIELDS } };
 export const asRefs = (files: { id: string; kind: string; name: string; size: number; seconds: number | null; wave: string | null }[]) => files as LessonFileRef[];
 
 // A lesson's file is for the people who may read that lesson: its course's lecturers, academic
 // leadership, and, once it is published, students whose class is open to them.
-export async function maySeeLessonFile(user: CurrentUser, file: { uploaderId: string | null; lesson: { status: string; module: { courseId: string } } | null }): Promise<boolean> {
+export async function maySeeLessonFile(user: CurrentUser, file: { uploaderId: string | null; lesson: { status: string; module: { courseId: string } } | null; submission: { enrolment: { userId: string; classId: string } } | null }): Promise<boolean> {
+  // Handed-in work is for the student and those who mark the class.
+  if (file.submission) {
+    const { userId, classId } = file.submission.enrolment;
+    if (userId === user.id) return true;
+    const access = await classAccess(user, classId);
+    return !!access && classCan(access, "assessments.manage");
+  }
   if (!file.lesson) return file.uploaderId === user.id;
   if (user.role === "ADMIN" || can(user.role, "content.review")) return true;
   const courseId = file.lesson.module.courseId;
@@ -36,6 +46,6 @@ export async function maySeeLessonFile(user: CurrentUser, file: { uploaderId: st
 export async function attachFiles(lessonId: string, userId: string, ids: string[]): Promise<number> {
   const from = await prisma.lessonFile.count({ where: { lessonId } });
   let added = 0;
-  for (const id of ids) added += (await prisma.lessonFile.updateMany({ where: { id, uploaderId: userId, lessonId: null, ready: true }, data: { lessonId, sort: from + added } })).count;
+  for (const id of ids) added += (await prisma.lessonFile.updateMany({ where: { id, uploaderId: userId, lessonId: null, submissionId: null, ready: true }, data: { lessonId, sort: from + added } })).count;
   return added;
 }

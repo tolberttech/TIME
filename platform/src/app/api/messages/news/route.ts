@@ -13,6 +13,11 @@ export async function GET(req: Request) {
   if (!user) return Response.json({ news: null }, { status: 401 });
   const ask = new URL(req.url).searchParams, id = ask.get("id") ?? "";
   const answer = (news: { title: string; text: string; href: string } | null) => Response.json({ news }, { headers: { "Cache-Control": "no-store" } });
+  if (ask.get("type") === "notice") {
+    const n = await prisma.notification.findFirst({ where: { id, userId: user.id, readAt: null, user: { pushNotices: true } } });
+    // The title only: the rest may be private, and a locked phone shows this to anyone.
+    return answer(n && { title: n.title, text: "Tap to read", href: n.href?.startsWith("/") ? n.href : "/notifications" });
+  }
   if (!(await prisma.user.count({ where: { id: user.id, pushMessages: true } }))) return answer(null);
   if (ask.get("type") === "room") {
     if (!(await myRoomIds(user)).includes(id)) return answer(null);

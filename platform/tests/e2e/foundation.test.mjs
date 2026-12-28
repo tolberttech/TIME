@@ -67,7 +67,7 @@ test("a staff access request is approved by an administrator and takes effect at
   const admin = await person(ctx, { width: 1280, height: 900 });
   await signIn(admin, ADMIN);
   await admin.waitForURL("**/dashboard");
-  assert.match(await admin.locator('a.tile[href="/admin/approvals"]').innerText(), /^1\b/);
+  assert.match(await admin.locator('.todo-list a[href="/admin/approvals"]').innerText(), /^1\b/);
   await admin.goto(`${URL_BASE}/admin/approvals`);
   assert.match(await admin.locator("article").innerText(), /Ama Kollie[\s\S]*Lecturer role/);
   await submit(admin, 'button[value="APPROVED"]');

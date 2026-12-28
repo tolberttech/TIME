@@ -20,6 +20,8 @@
 
 **Practice questions:** on the Lessons page, tap **Practice** beside a lesson and add 3 to 5 short questions (multiple choice, true or false, or a short answer). Write why the answer is right: students read it as soon as they answer. They can try as often as they like, and it never counts toward the grade. The same page shows how many of your class were right **on the first try**. **Teach this again** marks a question that fewer than half got right, once at least three students have tried it.
 
+**Questions about lessons:** under every lesson, students can tap **I don't understand something** and ask you. Their question appears on your home page and under **Questions** in the class. Only you and the class's staff see who asked. Tick the box to show the question and answer to the whole class, without the student's name. When several students ask about the same lesson, the page tells you to explain it again.
+
 **Writing a lesson so it reads well on a phone:**
 
 Choose some words or a line, then tap **Heading**, **Small heading**, **Bold**, **Bullets** or **Steps** above the lesson box. Tap again to take it away. **See how it looks** shows the lesson as students will see it. The buttons put these signs in for you; you can also type them:
@@ -55,14 +57,16 @@ Choose some words or a line, then tap **Heading**, **Small heading**, **Bold**, 
 ### Assessments
 
 1. Open **Assessments** and choose **Create assessment**. Pick its part of the mark (continuous assessment, assignment and practical, midterm or final) and its kind:
-   - **Written:** students type an answer; you mark it.
+   - **Written:** students type an answer, or add photos, documents or a voice recording (up to 5 files); you mark it. Use this for practical work too: students send photos of what they made.
    - **Quiz:** you add questions and the platform marks them. A time limit is optional. Three kinds of question:
      - **Multiple choice:** two to six answers, one correct.
      - **True or false:** a statement that is true or false.
      - **Short answer:** the student types a word, name or number. List every answer you accept, one per line; capitals, extra spaces and punctuation are ignored. For a long written answer, set **Written work** instead.
    - **Offline:** work done on paper or in person; you enter the marks.
 2. Choose **Open to students** when it is ready, and **Close** when it is over. Students are notified when it opens.
-3. Mark written work from **Students' work**. **Let them take it again** resets one student's attempt.
+3. For written, paper or practical work you can **Add a marking guide**: one part on each line with its marks, for example `Neat stitching = 5`. Students see what earns marks before they start, you mark each part, and the total is added up for you. The guide cannot change once marks have been given.
+4. **Make a copy** at the bottom of an assessment uses it again, with its questions and guide, in this class or another class you teach. The copy is a draft.
+5. Mark written work from **Students' work**. **Save and mark the next** goes straight on to the next student. **Let them take it again** resets one student's attempt.
 
 ### Results
 

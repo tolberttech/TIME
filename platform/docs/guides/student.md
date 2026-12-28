@@ -28,6 +28,8 @@ The balance is due **8 weeks after your first payment**. If it is not paid by th
 - **Home** shows, for each class, your next lesson with a **Continue** button, work you still have to hand in with its due date, and the live sessions coming in the next two weeks.
 - Inside a lesson, **Previous lesson** and **Next lesson** take you through the course in order.
 - **My classes**, then **Open class**, shows your progress, lessons, assessments, announcements and coming sessions.
+- If something is not clear, tap **I don't understand something** under the lesson and ask. Your classmates do not see who asked. The answer appears under the lesson and you are notified.
+- About a day before work is due, you are reminded if you have not handed it in.
 - Some lessons end with **Practice questions**. Choose an answer and tap **Check my answer** to see at once if you are right, and why. They do not count toward your grade, and you can try again as often as you like.
 - Open a lesson, study it, then choose **Mark lesson complete**. If it has a video, press **Play the video**; videos use mobile data and need a connection.
 - **Your classroom:** the class page looks like a classroom. The **board** at the top says when the next class is, or that it is on now. Below it you see your lecturer and classmates at their desks; a green dot means they are here now.
@@ -47,7 +49,7 @@ The balance is due **8 weeks after your first payment**. If it is not paid by th
 ## 4. Assessments and results
 
 - Your mark is out of 100: continuous assessment 30, assignments and practical activities 20, midterm 20, final 30. The pass mark is **70**.
-- Written work: type your answer and hand it in before the due date. After the due date it can no longer be handed in.
+- Written and practical work: type your answer, or add photos, documents or a voice recording (up to 5 files), and hand it in before the due date. If **What earns marks** is shown, read it before you start. You can change your work until it is marked. After the due date it can no longer be handed in.
 - Quizzes: choose **Start the quiz**. If the quiz has a time limit, the clock starts then and does not stop. Choose **Hand in quiz** before time runs out: a quiz handed in after the time limit receives no marks. If your connection failed, tell your lecturer, who can let you take it again.
 - Your result appears on the class page once academic leadership has approved it. If you believe it is wrong, open **Appeal this result** and explain why.
 

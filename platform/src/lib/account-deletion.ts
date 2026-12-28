@@ -12,6 +12,7 @@ export const DELETION_REMOVES = [
   "Your password and sign-in, so the account can no longer be used",
   "Your notifications and the courses you asked to hear about",
   "Photos and voice notes you sent in chats",
+  "Photos, documents and recordings you handed in with your work",
 ] as const;
 export const DELETION_KEEPS = [
   "Results, attendance, certificates and transcripts, so that a certificate can still be checked and the Ministry of Education's records stay complete",

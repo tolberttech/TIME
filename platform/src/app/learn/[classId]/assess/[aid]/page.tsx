@@ -1,11 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { startQuizAction, submitQuizAction, submitWrittenAction } from "@/app/assessment-actions";
+import { HandInFields } from "@/components/hand-in";
+import { LessonFiles } from "@/components/lesson-files";
+import { GuideTable } from "@/components/marking-guide";
 import { Notices } from "@/components/notice";
 import { requireEnrolment } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { CATEGORY_LABEL, quizDeadline } from "@/lib/grading";
+import { asRefs, withFiles } from "@/lib/lesson-files";
+import { asGuide } from "@/lib/marking-guide";
 
 export const metadata = { title: "Assessment" };
 
@@ -18,7 +23,8 @@ export default async function TakeAssessment({ params, searchParams }: { params:
     include: { questions: { orderBy: { sort: "asc" }, select: { id: true, type: true, text: true, options: true, points: true } } },
   });
   if (!a) notFound();
-  const sub = await prisma.submission.findUnique({ where: { assessmentId_enrolmentId: { assessmentId: aid, enrolmentId: enrolment.id } } });
+  const sub = await prisma.submission.findUnique({ where: { assessmentId_enrolmentId: { assessmentId: aid, enrolmentId: enrolment.id } }, include: withFiles });
+  const guide = asGuide(a.guide);
   const open = a.status === "OPEN" && (!a.dueAt || a.dueAt > new Date()) && enrolment.status === "ACTIVE";
   const marked = sub?.score !== null && sub?.score !== undefined;
   const deadline = sub && !sub.submittedAt ? quizDeadline(sub.startedAt, a.timeLimitMinutes) : null;
@@ -36,21 +42,24 @@ export default async function TakeAssessment({ params, searchParams }: { params:
       {marked && (
         <section className="card stack" aria-labelledby="mark-h">
           <h2 id="mark-h">Your mark: {sub!.score} of {a.maxScore}</h2>
+          {guide && sub!.parts.length === guide.length && <GuideTable guide={guide} parts={sub!.parts} />}
           {sub!.feedback && <p style={{ whiteSpace: "pre-line" }}>{sub!.feedback}</p>}
         </section>
       )}
+
+      {guide && !marked && <section className="card stack" aria-labelledby="guide-h"><h2 id="guide-h">What earns marks</h2><GuideTable guide={guide} /></section>}
 
       {a.kind === "OFFLINE" && !marked && <p className="card">This assessment is taken on paper or in person. Your lecturer enters your mark afterwards.</p>}
 
       {a.kind === "WRITTEN" && !marked && (open ? (
         <form className="card form" action={submitWrittenAction}>
           {hidden}
-          <div className="field"><label htmlFor="text">Your answer</label><textarea id="text" name="text" required minLength={20} maxLength={20000} rows={12} defaultValue={sub?.text ?? ""} /></div>
-          <div className="field"><label htmlFor="link">Link to your file <span className="muted">(optional)</span></label><input id="link" name="link" type="text" inputMode="url" maxLength={500} placeholder="https://" defaultValue={sub?.link ?? ""} /></div>
-          <div><button className="btn" type="submit">{sub?.submittedAt ? "Hand in again" : "Hand in"}</button></div>
+          <HandInFields assessmentId={aid} text={sub?.text ?? ""} link={sub?.link ?? ""} files={asRefs(sub?.files ?? [])} again={!!sub?.submittedAt} />
           {sub?.submittedAt && <p className="small muted">Handed in {formatDateTime(sub.submittedAt)}. You can change it until it is marked.</p>}
         </form>
       ) : <p className="card">{sub?.submittedAt ? `You handed this in on ${formatDateTime(sub.submittedAt)}. It is waiting to be marked.` : "This assessment is closed."}</p>)}
+
+      {sub && sub.files.length > 0 && (marked || !open) && <section className="stack" aria-labelledby="files-h"><h2 id="files-h">What you handed in</h2><LessonFiles files={asRefs(sub.files)} label="Files you handed in" voice="Your recording" /></section>}
 
       {a.kind === "QUIZ" && !sub && (open ? (
         <form className="card form" action={startQuizAction}>

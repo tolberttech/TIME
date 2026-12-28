@@ -17,11 +17,17 @@ export async function reportRefusal(r: { reason: "off" } | { reason: "busy" | "a
   else await alertAccount(r.code);
 }
 
+// These codes come from the AI company behind Grandpa AI, so adding credit to TIME's key changes nothing.
+const BEHIND = /^(credit_balance_exhausted|(organization|project)_spend_limit_exceeded|organization_usage_limit_exceeded|insufficient_quota|billing_\w+)$/;
+const adviceFor = (code: string) => BEHIND.test(code)
+  ? "This is not TIME's own credit: Grandpa AI's account with its AI provider has stopped. Whoever runs Grandpa AI must add credit there."
+  : "Sign in to your Grandpa AI account and check the credit, the spending limit and the key.";
+
 async function alertAccount(code: string) {
   try {
     if (await lastRefusal()) return;
     const admins = await prisma.user.findMany({ where: { role: "ADMIN", status: "ACTIVE" }, select: { id: true } });
-    await notify(admins.map((a) => a.id), { title: TITLE, body: `Grandpa AI refused a question and gave this reason: ${code.replace(/_/g, " ")}. Sign in to your Grandpa AI account and check the credit, the spending limit and the key.`, href: "/admin/system" });
+    await notify(admins.map((a) => a.id), { title: TITLE, body: `Grandpa AI refused a question and gave this reason: ${code.replace(/_/g, " ")}. ${adviceFor(code)}`, href: "/admin/system" });
   } catch (error) {
     console.error("Could not tell the administrators", error);
   }

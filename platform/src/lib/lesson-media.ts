@@ -10,6 +10,12 @@ export const RECORDING_SECONDS = 600;
 export const MAX_SIZE: Record<LessonFileKind, number> = { photo: MB, document: 10 * MB, video: 25 * MB, voice: 6 * MB };
 export const KIND_LABEL: Record<LessonFileKind, string> = { photo: "Photo", document: "Document", video: "Video", voice: "Recording" };
 
+// Files a student hands in with written work.
+export const FILES_PER_WORK = 5;
+export const WORK_FILES_PER_DAY = 25;
+export const WORK_KINDS = ["photo", "document", "voice"] as const;
+export const WORK_MAX_SIZE: Record<LessonFileKind, number> = { ...MAX_SIZE, document: 5 * MB };
+
 // Documents that phones and computers in class can open. The name's ending and the bytes must agree.
 const OFFICE = "application/vnd.openxmlformats-officedocument.";
 const DOCUMENTS: Record<string, { mime: string; start: number[] }> = {

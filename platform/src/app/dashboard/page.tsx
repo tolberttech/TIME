@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { realEmail } from "@/lib/phone";
-import { StudentHome, TeachingHome } from "@/components/home";
+import { OfficeHome, StudentHome, TeachingHome } from "@/components/home";
 import { Icon } from "@/components/icons";
 import { Notices } from "@/components/notice";
 import { unreadMessageCount } from "@/lib/messages";
@@ -10,8 +10,9 @@ import { prisma } from "@/lib/db";
 import { formatUsd, WARN_DAYS } from "@/lib/fees";
 import { feeStatuses } from "@/lib/fees-data";
 import { studentAgenda, teachingAgenda } from "@/lib/home";
-import { can, ROLE_LABEL, visibleApprovalTypes } from "@/lib/permissions";
+import { can, ROLE_LABEL } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
+import { waitingFor } from "@/lib/todo";
 
 export const metadata = { title: "Home" };
 
@@ -25,11 +26,10 @@ const TODAY = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric"
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
   const params = await searchParams;
-  const types = visibleApprovalTypes(user.role);
+  const waiting = can(user.role, "admin.area") ? await waitingFor(user.role) : null;
   const teaches = user.role === "LECTURER" || user.role === "FACILITATOR";
-  const [myRequest, pendingCount, courseCount, myEnrolments, myTeaching, unread] = await Promise.all([
+  const [myRequest, courseCount, myEnrolments, myTeaching, unread] = await Promise.all([
     prisma.approvalRequest.findFirst({ where: { requestedById: user.id, status: "PENDING", type: "STAFF_ACCESS" } }),
-    types.length ? prisma.approvalRequest.count({ where: { status: "PENDING", type: { in: types } } }) : Promise.resolve(0),
     prisma.course.count({ where: { active: true } }),
     can(user.role, "classes.apply") ? prisma.enrolment.count({ where: { userId: user.id, status: "ACTIVE" } }) : Promise.resolve(0),
     teaches ? prisma.classStaff.count({ where: { userId: user.id } }) : Promise.resolve(0),
@@ -94,6 +94,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <div className="row"><Link className="btn" href="/catalogue">Browse courses</Link><Link className="btn ghost" href="/apply">Apply to a class</Link></div>
         </section>
       ))}
+      {waiting && <OfficeHome items={waiting} />}
       {!user.photo && (
         <section className="card nudge" aria-labelledby="nudge-h">
           <span className="nudge-icon" aria-hidden="true"><Icon name="camera" size={22} /></span>
@@ -108,7 +109,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           ? <Link className="tile" href="/my-classes"><b>{myEnrolments}</b><span>My classes</span></Link>
           : <Link className="tile" href="/apply"><b>Apply</b><span>Join a class</span></Link>)}
         {teaches && <Link className="tile" href="/teach"><b>{myTeaching}</b><span>My classes</span></Link>}
-        {types.length > 0 && <Link className="tile" href="/admin/approvals"><b>{pendingCount}</b><span>Waiting for a decision</span></Link>}
         <Link className="tile" href="/catalogue"><b>{courseCount}</b><span>Courses</span></Link>
         <Link className="tile word" href="/community"><b>Community</b><span>Chat across TIME</span></Link>
         <Link className="tile word" href="/people"><b>People</b><span>Find classmates</span></Link>

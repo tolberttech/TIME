@@ -63,18 +63,19 @@ export async function ringPhones(userIds: string[], news: CallNews) {
   }
 }
 
-// New messages: "chat" is a private or group conversation, "room" a class chat. The app asks the
+// "notice" is any other notification. New messages: "chat" is a private or group conversation, "room" a class chat. The app asks the
 // platform who wrote (api/messages/news); Google learns neither names nor words.
-export type MessageNews = { userId: string; type: "chat" | "room"; id: string };
+export type MessageNews = { userId: string; type: "chat" | "room"; id: string } | { userId: string; type: "notice"; id: string };
 
 export async function alertPhones(news: MessageNews[]) {
   const s = settings();
   if (!s || !news.length) return;
   try {
     const session = inUse(news.map((n) => n.userId));
-    const phones = await prisma.pushDevice.findMany({ where: { messages: true, session: { ...session, user: { ...session.user, pushMessages: true } } }, select: { id: true, token: true, session: { select: { userId: true } } } });
+    const notices = news[0].type === "notice";
+    const phones = await prisma.pushDevice.findMany({ where: { ...(notices ? { notices } : { messages: true }), session: { ...session, user: { ...session.user, ...(notices ? { pushNotices: true } : { pushMessages: true }) } } }, select: { id: true, token: true, session: { select: { userId: true } } } });
     const mine = new Map(news.map((n) => [n.userId, n]));
-    await tell(s, phones.map(({ session: { userId }, ...phone }) => ({ phone, news: { type: mine.get(userId)!.type, id: mine.get(userId)!.id } })), "86400s");
+    await tell(s, phones.map(({ session: { userId }, ...phone }) => ({ phone, news: { type: mine.get(userId)!.type, id: mine.get(userId)!.id } })), notices ? "259200s" : "86400s");
   } catch (e) {
     console.error("Phones could not be told of a message:", e instanceof Error ? e.message : e);
   }

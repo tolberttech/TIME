@@ -1,14 +1,21 @@
+import { after } from "next/server";
 import { prisma } from "@/lib/db";
 import { feeStatuses } from "@/lib/fees-data";
+import { alertPhones } from "@/lib/push";
 
-type Message = { title: string; body: string; href?: string };
+// phone: false for news the phone is already told of in another way, such as a call.
+type Message = { title: string; body: string; href?: string; phone?: boolean };
 
-// Tells people something happened. Today this shows inside the platform; email and SMS
-// will be sent from this same function once TIME has chosen providers.
+// Tells people something happened. It shows inside the platform and on the phones
+// that have the TIME app; email and SMS will be sent from here once TIME has chosen providers.
 export async function notify(userIds: string | (string | null | undefined)[], message: Message) {
   const ids = [...new Set((Array.isArray(userIds) ? userIds : [userIds]).filter((id): id is string => !!id))];
   if (!ids.length) return;
-  await prisma.notification.createMany({ data: ids.map((userId) => ({ userId, title: message.title.slice(0, 140), body: message.body.slice(0, 500), href: message.href ?? null })) });
+  const made = await prisma.notification.createManyAndReturn({ select: { id: true, userId: true }, data: ids.map((userId) => ({ userId, title: message.title.slice(0, 140), body: message.body.slice(0, 500), href: message.href ?? null })) });
+  if (message.phone === false) return;
+  const tell = () => alertPhones(made.map((n) => ({ userId: n.userId, type: "notice" as const, id: n.id })));
+  // After the answer, so nobody waits for Google. Outside a request (a fault being written down) there is no "after".
+  try { after(tell); } catch { void tell(); }
 }
 
 // The students attending a class: enrolled, with an account in use and fees that let them open it.
