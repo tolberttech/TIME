@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { JoinLink } from "@/components/join-link";
 import { TeachNav } from "@/components/learning";
 import { chatUnread } from "@/lib/class-chat";
+import { ClassSetup } from "@/components/class-setup";
 import { Notices } from "@/components/notice";
 import { MODE_LABEL, TRACK_LABEL } from "@/lib/academics";
 import { requireClassStaff } from "@/lib/class-access";
@@ -59,6 +60,8 @@ export default async function TeachClass({ params, searchParams }: { params: Pro
         <TeachNav classId={id} access={access} />
         <Notices params={await searchParams} />
       </div>
+
+      {access === "LECTURER" && cls.status !== "ENDED" && <ClassSetup classId={id} courseId={cls.courseId} />}
 
       <section className="stack" aria-labelledby="roster-h">
         <div className="row between">
