@@ -337,6 +337,7 @@ model Enrolment {
   enrolledAt       DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
   progress         LessonProgress[]
+  practice         PracticeAnswer[]
   attendance       Attendance[]
   submissions      Submission[]
   result           Result?
@@ -400,6 +401,7 @@ model Lesson {
   progress    LessonProgress[]
   files       LessonFile[]
   onBoards    ClassCall[]
+  practice    PracticeQuestion[]
 
   @@index([moduleId, sort])
   @@map("lesson")
@@ -454,6 +456,42 @@ model LessonProgress {
 
   @@id([enrolmentId, lessonId])
   @@map("lesson_progress")
+}
+
+// Practice questions at the end of a lesson. They teach; they never count toward a grade.
+model PracticeQuestion {
+  id           String           @id @default(cuid())
+  lessonId     String
+  lesson       Lesson           @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  type         QuestionType
+  text         String
+  options      String[]
+  correctIndex Int
+  accepted     String[]
+  // Why the answer is right, shown once the student has answered
+  reason       String           @default("")
+  sort         Int              @default(0)
+  createdAt    DateTime         @default(now())
+  answers      PracticeAnswer[]
+
+  @@index([lessonId, sort])
+  @@map("practice_question")
+}
+
+// How a student did on a practice question. The first try shows the lecturer what was understood.
+model PracticeAnswer {
+  questionId  String
+  question    PracticeQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  enrolmentId String
+  enrolment   Enrolment        @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  firstRight  Boolean
+  right       Boolean
+  tries       Int              @default(1)
+  answeredAt  DateTime         @default(now())
+
+  @@id([questionId, enrolmentId])
+  @@index([enrolmentId])
+  @@map("practice_answer")
 }
 
 // ---- Class sessions (live online classes and in-person practicals) and attendance ----

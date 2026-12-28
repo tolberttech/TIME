@@ -28,6 +28,7 @@ The balance is due **8 weeks after your first payment**. If it is not paid by th
 - **Home** shows, for each class, your next lesson with a **Continue** button, work you still have to hand in with its due date, and the live sessions coming in the next two weeks.
 - Inside a lesson, **Previous lesson** and **Next lesson** take you through the course in order.
 - **My classes**, then **Open class**, shows your progress, lessons, assessments, announcements and coming sessions.
+- Some lessons end with **Practice questions**. Choose an answer and tap **Check my answer** to see at once if you are right, and why. They do not count toward your grade, and you can try again as often as you like.
 - Open a lesson, study it, then choose **Mark lesson complete**. If it has a video, press **Play the video**; videos use mobile data and need a connection.
 - **Your classroom:** the class page looks like a classroom. The **board** at the top says when the next class is, or that it is on now. Below it you see your lecturer and classmates at their desks; a green dot means they are here now.
 - **Being in a live class:** when your lecturer starts, tap **Answer**, or **Enter the classroom** on the board. You see the lesson on the **board**, the **class** and the **chat**. Your microphone is off. Tap ✋ to raise your hand, and turn on your microphone when your lecturer calls on you. A class uses mobile data; keep your camera off to save it.
@@ -40,7 +41,7 @@ The balance is due **8 weeks after your first payment**. If it is not paid by th
 
 - On the class page choose **Save lessons for offline** while you have a connection. Keep the page open until it says the lessons are saved.
 - Any lesson you have opened before is also kept.
-- With no connection you can **read** saved lessons. Marking a lesson complete, quizzes, handing in work, fees and messages need a connection.
+- With no connection you can **read** saved lessons. Marking a lesson complete, practice questions, quizzes, handing in work, fees and messages need a connection.
 - Saved lessons are removed from the phone when you sign out. On a shared phone, always sign out.
 
 ## 4. Assessments and results

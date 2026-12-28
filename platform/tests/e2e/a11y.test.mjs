@@ -27,7 +27,14 @@ async function check(page, paths) {
   return found;
 }
 
-test("set-up: a class with two students", async () => { classId = await setUpClass(ctx); });
+test("set-up: a class with two students", async () => {
+  classId = await setUpClass(ctx);
+  // A lesson with practice questions.
+  const [{ courseId }] = await testDb('SELECT "courseId" FROM course_class WHERE id = $1', [classId]);
+  await testDb(`INSERT INTO module (id, "courseId", title, sort) VALUES ('m1', $1, 'Week 1', 1)`, [courseId]);
+  await testDb(`INSERT INTO lesson (id, "moduleId", title, kind, body, status, sort, "publishedAt", "updatedAt") VALUES ('l1', 'm1', 'The cash book', 'ONLINE', 'A cash book lists every payment.', 'PUBLISHED', 1, now(), now())`);
+  await testDb(`INSERT INTO practice_question (id, "lessonId", type, text, options, "correctIndex", accepted) VALUES ('q1', 'l1', 'TRUE_FALSE', 'A cash book lists payments.', '{True,False}', 0, '{}'), ('q2', 'l1', 'SHORT', 'What paper proves a sale?', '{}', -1, '{receipt}')`);
+});
 
 for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]]) {
   test(`pages anyone can open, on a ${size}`, async () => {
@@ -36,11 +43,11 @@ for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]]) {
 
   test(`a student's pages, on a ${size}`, async () => {
     const page = await as(ctx, PEOPLE.ama, viewport);
-    assert.deepEqual(await check(page, ["/dashboard", "/my-classes", "/fees", "/certificates", "/apply", "/help", "/community", "/messages", "/messages/new", "/notifications", "/people", "/account/settings", `/classroom/${classId}`, `/learn/${classId}`]), []);
+    assert.deepEqual(await check(page, ["/dashboard", "/my-classes", "/fees", "/certificates", "/apply", "/help", "/community", "/messages", "/messages/new", "/notifications", "/people", "/account/settings", `/classroom/${classId}`, `/learn/${classId}`, `/learn/${classId}/l1`]), []);
   });
 
   test(`an administrator's pages, on a ${size}`, async () => {
     const page = await as(ctx, ADMIN, viewport);
-    assert.deepEqual(await check(page, ["/dashboard", "/admin", "/admin/classrooms", "/admin/users", `/admin/users/${(await testDb('SELECT id FROM "user" WHERE role = \'STUDENT\' LIMIT 1'))[0].id}`, "/admin/classes", "/admin/approvals", "/admin/setup", "/admin/activity", "/admin/system", "/admin/support", "/messages/groups", "/messages/groups/new", `/teach/${classId}/content/generate`, `/teach/${classId}/content/new`, "/messages/groups/group-students", "/messages/group-students", "/finance", "/finance/students"]), []);
+    assert.deepEqual(await check(page, ["/dashboard", "/admin", "/admin/classrooms", "/admin/users", `/admin/users/${(await testDb('SELECT id FROM "user" WHERE role = \'STUDENT\' LIMIT 1'))[0].id}`, "/admin/classes", "/admin/approvals", "/admin/setup", "/admin/activity", "/admin/system", "/admin/support", "/messages/groups", "/messages/groups/new", `/teach/${classId}/content/generate`, `/teach/${classId}/content/new`, `/teach/${classId}/content`, `/teach/${classId}/content/l1/practice`, "/messages/groups/group-students", "/messages/group-students", "/finance", "/finance/students"]), []);
   });
 }

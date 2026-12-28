@@ -4,6 +4,7 @@ import { checkLessonAction, removeLessonAction } from "@/app/review-actions";
 import { KindPill, LessonBody } from "@/components/learning";
 import { LessonFiles } from "@/components/lesson-files";
 import { Notices } from "@/components/notice";
+import { QuestionAnswers } from "@/components/question-fields";
 import { prisma } from "@/lib/db";
 import { asRefs, withFiles } from "@/lib/lesson-files";
 import { requireCapability } from "@/lib/session";
@@ -16,7 +17,7 @@ const STATUS = { DRAFT: ["plain", "Draft"], IN_REVIEW: ["plain", "Draft"], PUBLI
 export default async function ReviewContent({ params, searchParams }: { params: Promise<{ courseId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireCapability("content.review");
   const { courseId } = await params;
-  const course = await prisma.course.findUnique({ where: { id: courseId }, include: { modules: { orderBy: { sort: "asc" }, include: { lessons: { orderBy: { sort: "asc" }, include: withFiles } } } } });
+  const course = await prisma.course.findUnique({ where: { id: courseId }, include: { modules: { orderBy: { sort: "asc" }, include: { lessons: { orderBy: { sort: "asc" }, include: { ...withFiles, practice: { orderBy: { sort: "asc" } } } } } } } });
   if (!course) notFound();
   return (
     <div className="stack lg">
@@ -37,6 +38,12 @@ export default async function ReviewContent({ params, searchParams }: { params: 
                 <summary>{l.title} <span className={`pill ${cls}`}>{label}</span> <KindPill kind={l.kind} /></summary>
                 <div style={{ marginTop: 12 }}><LessonBody text={l.body} /></div>
                 <LessonFiles files={asRefs(l.files)} />
+                {l.practice.length > 0 && (
+                  <div className="stack" style={{ marginTop: 14 }}>
+                    <p className="label">Practice questions</p>
+                    {l.practice.map((q, i) => <div key={q.id}><p><strong>{i + 1}. {q.text}</strong></p><QuestionAnswers question={q} />{q.reason && <p className="small"><strong>Why:</strong> {q.reason}</p>}</div>)}
+                  </div>
+                )}
                 {l.videoUrl && <p className="small" style={{ marginTop: 10 }}>Video: <a href={l.videoUrl} target="_blank" rel="noopener noreferrer">{l.videoUrl}</a></p>}
                 {l.resourceUrl && <p className="small" style={{ marginTop: 10 }}>Linked resource: <a href={l.resourceUrl} target="_blank" rel="noopener noreferrer">{l.resourceUrl}</a></p>}
                 <div className="row" style={{ marginTop: 14 }}>
