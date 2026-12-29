@@ -12,6 +12,7 @@ export const eraseSteps = (id: string) => [
   prisma.chatFile.deleteMany({ where: { uploaderId: id } }),
   // Files not in a lesson: those never used, and those handed in with work.
   prisma.lessonFile.deleteMany({ where: { uploaderId: id, lessonId: null } }),
+  prisma.lessonNote.deleteMany({ where: { enrolment: { userId: id } } }),
   prisma.notification.deleteMany({ where: { userId: id } }),
   prisma.courseInterest.deleteMany({ where: { userId: id } }),
   prisma.classStaff.deleteMany({ where: { userId: id } }),

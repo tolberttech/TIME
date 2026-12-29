@@ -345,6 +345,7 @@ model Enrolment {
   progress         LessonProgress[]
   practice         PracticeAnswer[]
   asked            LessonQuestion[]
+  notes            LessonNote[]
   attendance       Attendance[]
   submissions      Submission[]
   result           Result?
@@ -413,6 +414,7 @@ model Lesson {
   onBoards    ClassCall[]
   practice    PracticeQuestion[]
   asked       LessonQuestion[]
+  notes       LessonNote[]
 
   @@index([moduleId, sort])
   @@map("lesson")
@@ -511,6 +513,21 @@ model PracticeAnswer {
 
 // "I don't understand": a student asks about a lesson. Only they and the class's staff see it, unless
 // the answer is shared with the class, and then without the student's name.
+// A student's own notes on a lesson. Shown to nobody else; removed when the account is deleted.
+model LessonNote {
+  enrolmentId String
+  enrolment   Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  text        String
+  version     Int       @default(1)
+  updatedAt   DateTime  @updatedAt
+
+  @@id([enrolmentId, lessonId])
+  @@index([lessonId])
+  @@map("lesson_note")
+}
+
 model LessonQuestion {
   id           String    @id @default(cuid())
   lessonId     String

@@ -86,6 +86,7 @@ export function LearnNav({ classId }: { classId: string }) {
   return (
     <SubNav label="Classroom">
       <NavLink href={`/learn/${classId}`} exact>Classroom</NavLink>
+      <NavLink href={`/learn/${classId}/notes`}>My notes</NavLink>
       <NavLink href={`/classroom/${classId}`}>Class chat</NavLink>
       <NavLink href={`/discussion/${classId}`}>Discussion</NavLink>
     </SubNav>
