@@ -6,6 +6,7 @@ import { Icon } from "@/components/icons";
 import { KindPill, LessonBody } from "@/components/learning";
 import { LessonFiles } from "@/components/lesson-files";
 import { Listen } from "@/components/listen";
+import { LessonNotes } from "@/components/lesson-notes";
 import { LessonQuestions } from "@/components/lesson-questions";
 import { Notices } from "@/components/notice";
 import { Practice } from "@/components/practice";
@@ -30,6 +31,7 @@ export default async function LessonPage({ params, searchParams }: { params: Pro
   const practice = await prisma.practiceQuestion.findMany({ where: { lessonId }, orderBy: { sort: "asc" }, select: { id: true, type: true, text: true, options: true, answers: { where: { enrolmentId: enrolment.id }, select: { right: true } } } });
   // This student's own questions, and answers the lecturer shared with this class.
   const asked = await prisma.lessonQuestion.findMany({ where: { lessonId, OR: [{ enrolmentId: enrolment.id }, { shared: true, answer: { not: null }, enrolment: { classId } }] }, orderBy: { createdAt: "asc" }, take: 50, select: { id: true, text: true, answer: true, enrolmentId: true } });
+  const note = await prisma.lessonNote.findUnique({ where: { enrolmentId_lessonId: { enrolmentId: enrolment.id, lessonId } } });
   // The lessons before and after this one, in the order of the course.
   const modules = await prisma.module.findMany({ where: { courseId: cls.courseId }, orderBy: { sort: "asc" }, select: { lessons: { where: { status: "PUBLISHED" }, orderBy: { sort: "asc" }, select: { id: true, title: true } } } });
   const all = modules.flatMap((m) => m.lessons);
@@ -55,6 +57,7 @@ export default async function LessonPage({ params, searchParams }: { params: Pro
       <LessonFiles files={asRefs(lesson.files)} />
       {lesson.resourceUrl && <p><a className="btn ghost" href={lesson.resourceUrl} target="_blank" rel="noopener noreferrer">Open the notes, slides or audio for this lesson</a></p>}
       {practice.length > 0 && <Practice key={lessonId} classId={classId} questions={practice.map(({ answers, ...q }) => ({ ...q, done: answers.some((a) => a.right) }))} />}
+      <LessonNotes key={`notes-${lessonId}`} classId={classId} lessonId={lessonId} text={note?.text ?? ""} version={note?.version ?? 0} />
       <LessonQuestions classId={classId} lessonId={lessonId} mayAsk={enrolment.status === "ACTIVE"} asked={asked.map(({ enrolmentId, ...q }) => ({ ...q, mine: enrolmentId === enrolment.id }))} />
       <div className="card stack lesson-done">
         {progress ? (

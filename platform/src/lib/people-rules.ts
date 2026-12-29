@@ -40,3 +40,6 @@ export function initials(name: string): string {
 
 // Only students can be blocked: staff must always be able to reach a student about their studies.
 export const canBeBlocked = (role: string) => role === "STUDENT";
+
+// The longest notes a student can keep under one lesson.
+export const NOTE_MAX = 5000;
