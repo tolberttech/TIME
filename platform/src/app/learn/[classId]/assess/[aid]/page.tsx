@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { startQuizAction, submitQuizAction, submitWrittenAction } from "@/app/assessment-actions";
 import { HandInFields } from "@/components/hand-in";
+import { KeepDraft } from "@/components/keep-draft";
 import { LessonFiles } from "@/components/lesson-files";
 import { GuideTable } from "@/components/marking-guide";
 import { Notices } from "@/components/notice";
+import { TimeLeft } from "@/components/time-left";
 import { requireEnrolment } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
@@ -16,7 +18,7 @@ export const metadata = { title: "Assessment" };
 
 export default async function TakeAssessment({ params, searchParams }: { params: Promise<{ classId: string; aid: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { classId, aid } = await params;
-  const { enrolment, cls } = await requireEnrolment(classId);
+  const { user, enrolment, cls } = await requireEnrolment(classId);
   // Drafts are invisible to students. The correct answers are never selected here.
   const a = await prisma.assessment.findFirst({
     where: { id: aid, classId, status: { not: "DRAFT" } },
@@ -55,6 +57,7 @@ export default async function TakeAssessment({ params, searchParams }: { params:
         <form className="card form" action={submitWrittenAction}>
           {hidden}
           <HandInFields assessmentId={aid} text={sub?.text ?? ""} link={sub?.link ?? ""} files={asRefs(sub?.files ?? [])} again={!!sub?.submittedAt} />
+          <KeepDraft userId={user.id} id={aid} base={sub?.submittedAt?.toISOString() ?? ""} />
           {sub?.submittedAt && <p className="small muted">Handed in {formatDateTime(sub.submittedAt)}. You can change it until it is marked.</p>}
         </form>
       ) : <p className="card">{sub?.submittedAt ? `You handed this in on ${formatDateTime(sub.submittedAt)}. It is waiting to be marked.` : "This assessment is closed."}</p>)}
@@ -72,7 +75,8 @@ export default async function TakeAssessment({ params, searchParams }: { params:
       {a.kind === "QUIZ" && sub && !sub.submittedAt && (
         <form className="form" action={submitQuizAction}>
           {hidden}
-          {deadline && <p className="notice info">Hand in by {formatDateTime(deadline)} (Liberia time). Answers handed in late get no marks.</p>}
+          {deadline && <p className="notice info">Hand in by {formatDateTime(deadline)} (Liberia time). Answers handed in late get no marks. When the time runs out, the answers you have given are handed in for you if this page is open and connected.</p>}
+          {deadline && <TimeLeft seconds={Math.floor((deadline.getTime() - new Date().getTime()) / 1000)} />}
           {a.questions.map((q, i) => (
             <fieldset className="card stack" key={q.id} style={{ gap: 8 }}>
               <legend className="label">{i + 1}. {q.text} <span className="muted small">({q.points} {q.points === 1 ? "mark" : "marks"})</span></legend>
@@ -86,6 +90,7 @@ export default async function TakeAssessment({ params, searchParams }: { params:
               ))}
             </fieldset>
           ))}
+          <KeepDraft userId={user.id} id={aid} base={sub.startedAt.toISOString()} />
           <div><button className="btn" type="submit">Hand in quiz</button></div>
         </form>
       )}
