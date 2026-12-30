@@ -68,11 +68,12 @@ Choose some words or a line, then tap **Heading**, **Small heading**, **Bold**, 
      - **Multiple choice:** two to six answers, one correct.
      - **True or false:** a statement that is true or false.
      - **Short answer:** the student types a word, name or number. List every answer you accept, one per line; capitals, extra spaces and punctuation are ignored. For a long written answer, set **Written work** instead.
-   - **Offline:** work done on paper or in person; you enter the marks.
+   - **Offline:** work done on paper or in person; you enter the marks. **Enter marks for the whole class** gives you one sheet with every student.
 2. Choose **Open to students** when it is ready, and **Close** when it is over. Students are notified when it opens.
 3. For written, paper or practical work you can **Add a marking guide**: one part on each line with its marks, for example `Neat stitching = 5`. Students see what earns marks before they start, you mark each part, and the total is added up for you. The guide cannot change once marks have been given.
 4. **Make a copy** at the bottom of an assessment uses it again, with its questions and guide, in this class or another class you teach. The copy is a draft.
-5. Mark written work from **Students' work**. **Save and mark the next** goes straight on to the next student. **Let them take it again** resets one student's attempt.
+5. Mark written work from **Students' work**. **Save and mark the next** goes straight on to the next student. **Let them take it again** resets one student's attempt. Each student is told as soon as their mark is saved.
+6. Lessons, marks and feedback you are writing are kept on your device until you save them, so a lost connection or a closed page loses nothing. Files are not kept this way.
 
 ### Results
 

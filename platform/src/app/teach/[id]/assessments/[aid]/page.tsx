@@ -92,6 +92,7 @@ export default async function AssessmentPage({ params, searchParams }: { params:
 
       <section className="stack" aria-labelledby="work-h">
         <h2 id="work-h">Students' work</h2>
+        {a.kind === "OFFLINE" && !guide && enrolments.some((e) => (subs.get(e.id)?.score ?? null) === null) && <p><Link className="btn sm" href={`/teach/${id}/assessments/${aid}/marks`}>Enter marks for the whole class</Link></p>}
         <div tabIndex={0} className="table-wrap"><table>
           <thead><tr><th>Student</th><th>Handed in</th><th>Mark</th><th></th></tr></thead>
           <tbody>

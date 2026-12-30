@@ -185,6 +185,51 @@ export async function copyAssessmentAction(form: FormData) {
   back(`/teach/${to}/assessments/${copy.id}`, "ok", `This is the copy for ${classLabel(cls)}. It is a draft: check it, then open it to students.`);
 }
 
+// A student is told their mark as soon as it is there: the page of the work already shows it.
+async function tellMarked(marks: { userId: string; score: number }[], a: { id: string; classId: string; title: string; maxScore: number }, changed = false) {
+  for (const m of marks) await notify(m.userId, { title: changed ? `Your mark was changed: ${a.title}` : `Your work was marked: ${a.title}`, body: `${m.score} of ${a.maxScore}. Open it to see your mark and any feedback.`, href: `/learn/${a.classId}/assess/${a.id}` });
+}
+
+// The marks of a paper exam or practical, for the whole class at once. All are saved, or none.
+// A mark already given is changed on the student's own page, where a reason is asked for.
+export async function saveMarksAction(form: FormData) {
+  const classId = String(form.get("classId") ?? "");
+  const assessmentId = String(form.get("assessmentId") ?? "");
+  const returnTo = `/teach/${classId}/assessments/${assessmentId}/marks`;
+  const { user } = await requireMarker(classId);
+  const a = await prisma.assessment.findFirst({ where: { id: assessmentId, classId, kind: "OFFLINE" }, include: { submissions: true } });
+  if (!a || a.guide) back(`/teach/${classId}/assessments`, "error", "Marks for that assessment are entered student by student.");
+  const enrolments = await prisma.enrolment.findMany({ where: { classId, status: "ACTIVE" }, include: { user: true }, orderBy: { user: { name: "asc" } } });
+  const done = new Set(a.submissions.filter((s) => s.score !== null).map((s) => s.enrolmentId));
+  const marks: { e: (typeof enrolments)[number]; score: number }[] = [];
+  for (const e of enrolments) {
+    const given = value(form, `m-${e.id}`)?.trim().replace(",", ".");
+    if (!given || done.has(e.id)) continue;
+    if (!/^\d+(\.\d+)?$/.test(given) || Number(given) > a.maxScore) back(returnTo, "error", `Nothing was saved. Check the mark for ${e.user.name}: it must be a number from 0 to ${a.maxScore}.`);
+    marks.push({ e, score: Number(given) });
+  }
+  if (!marks.length) back(returnTo, "error", "Enter at least one mark.");
+  for (const m of marks) {
+    const locked = await lockReason(classId, m.e.id);
+    if (locked) back(returnTo, "error", `Nothing was saved. ${m.e.user.name}: ${locked}`);
+  }
+  const now = new Date();
+  const data = (score: number) => ({ score, gradedById: user.id, gradedAt: now });
+  // Two people entering marks at the same time: the first mark for a student stays.
+  const saved = await prisma.$transaction(async (tx) => {
+    const kept: typeof marks = [];
+    for (const m of marks) {
+      const made = await tx.submission.createMany({ data: { assessmentId, enrolmentId: m.e.id, submittedAt: now, ...data(m.score) }, skipDuplicates: true });
+      const set = made.count || (await tx.submission.updateMany({ where: { assessmentId, enrolmentId: m.e.id, score: null }, data: { submittedAt: now, ...data(m.score) } })).count;
+      if (set) kept.push(m);
+    }
+    return kept;
+  });
+  for (const m of saved) await audit({ actor: user, action: "grade.recorded", summary: `${user.name} gave ${m.e.user.name} ${m.score} of ${a.maxScore} for "${a.title}"`, entityType: "submission", entityId: `${assessmentId}:${m.e.id}`, meta: { from: null, to: m.score, reason: null } });
+  await tellMarked(saved.map((m) => ({ userId: m.e.userId, score: m.score })), a);
+  back(returnTo, "ok", `${saved.length} ${saved.length === 1 ? "mark" : "marks"} saved.${saved.length < marks.length ? " Someone else had already marked the others." : ""}`);
+}
+
 const markSchema = z.object({
   score: z.coerce.number("Enter the marks as a number.").min(0, "Marks cannot be below zero."),
   feedback: z.string().trim().max(2000, "Keep the feedback under 2,000 characters.").optional(),
@@ -233,6 +278,7 @@ export async function markAction(form: FormData) {
       : `${user.name} gave ${enrolment.user.name} ${score} of ${a.maxScore} for "${a.title}"`,
     entityType: "submission", entityId: `${assessmentId}:${enrolmentId}`, meta: { from: existing?.score ?? null, to: score, reason: reason ?? null },
   });
+  if (changing || existing?.score === null || !existing) await tellMarked([{ userId: enrolment.userId, score }], a, changing);
   const saved = `${enrolment.user.name}: ${score} of ${a.maxScore} saved.`;
   // The work that has waited longest comes next.
   const next = form.get("next") === "yes" ? await prisma.submission.findFirst({ where: { assessmentId, submittedAt: { not: null }, score: null, enrolment: { status: "ACTIVE" } }, orderBy: { submittedAt: "asc" }, select: { enrolmentId: true } }) : null;
