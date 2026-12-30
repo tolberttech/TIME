@@ -60,6 +60,41 @@ test("a batch that includes anything but applications is refused as a whole", as
   await reg.context().close();
 });
 
+test("the Registrar finds one application, sees the places left, and stays in the same list after deciding", async () => {
+  const reg = await as(ctx, registrar, DESK);
+  await reg.goto(`${URL_BASE}/admin/approvals`);
+  const [{ id }] = await testDb("SELECT id FROM course_class LIMIT 1");
+  assert.match(await reg.locator(`#class-filter option[value="${id}"]`).innerText(), /QuickBooks.*\(5\)/);
+  assert.match(await reg.locator("article").first().innerText(), /0 of 3 places taken/);
+  await reg.selectOption("#class-filter", id);
+  await reg.fill("#q", "cece");
+  await reg.click('button:text-is("Show")');
+  await reg.waitForURL(/q=cece/);
+  assert.equal(await reg.locator("article").count(), 1);
+  // Rejecting without a reason is refused, and the list is still the same one.
+  await submit(reg, 'article button[value="REJECTED"]');
+  await reg.locator('.notice.error:has-text("Give a short reason")').waitFor();
+  const url = new URL(reg.url());
+  assert.deepEqual([url.searchParams.get("q"), url.searchParams.get("class")], ["cece", id]);
+  await reg.goto(`${URL_BASE}/admin/approvals?q=nobody`);
+  await reg.locator('.card:has-text("Nothing here matches")').waitFor();
+  if (process.env.SHOT_DIR) { await reg.goto(`${URL_BASE}/admin/approvals`); await reg.screenshot({ path: `${process.env.SHOT_DIR}/approvals.png` }); await reg.setViewportSize({ width: 390, height: 800 }); await reg.screenshot({ path: `${process.env.SHOT_DIR}/approvals-phone.png` }); }
+  assert.deepEqual(reg.problems, []);
+  await reg.context().close();
+});
+
+test("more than a hundred waiting: the page says so, and nobody is hidden from the search", async () => {
+  await testDb(`INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") SELECT 'x' || n, 'Extra Person ' || n, 'x' || n || '@example.test', true, now(), now() FROM generate_series(1, 105) n`);
+  await testDb(`INSERT INTO approval_request (id, type, "requestedById", payload, "createdAt") SELECT 'x' || n, 'APPLICATION', 'x' || n, jsonb_build_object('classId', (SELECT id FROM course_class LIMIT 1)), now() + n * interval '1 second' FROM generate_series(1, 105) n`);
+  const reg = await as(ctx, registrar, DESK);
+  await reg.goto(`${URL_BASE}/admin/approvals`);
+  await reg.locator('p:has-text("Showing the first 100 of 110")').waitFor();
+  await reg.goto(`${URL_BASE}/admin/approvals?q=Person+105`);
+  assert.equal(await reg.locator("article").count(), 1);
+  await reg.context().close();
+  await testDb(`DELETE FROM "user" WHERE id LIKE 'x%' AND name LIKE 'Extra Person %'`);
+});
+
 test("the Registrar approves two ticked applications at once", async () => {
   const reg = await as(ctx, registrar, DESK);
   assert.equal(await waitingApplications(reg), 5);
