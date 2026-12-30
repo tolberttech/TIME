@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { markAction } from "@/app/assessment-actions";
+import { KeepDraft } from "@/components/keep-draft";
 import { LessonBody } from "@/components/learning";
 import { LessonFiles } from "@/components/lesson-files";
 import { Notices } from "@/components/notice";
@@ -13,7 +14,7 @@ export const metadata = { title: "Mark work" };
 
 export default async function Mark({ params, searchParams }: { params: Promise<{ id: string; aid: string; enrolmentId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id, aid, enrolmentId } = await params;
-  await requireClassStaff(id, "assessments.manage");
+  const { user } = await requireClassStaff(id, "assessments.manage");
   const [a, enrolment] = await Promise.all([
     prisma.assessment.findFirst({ where: { id: aid, classId: id, kind: { not: "QUIZ" } } }),
     prisma.enrolment.findFirst({ where: { id: enrolmentId, classId: id, status: "ACTIVE" }, include: { user: true } }),
@@ -51,6 +52,7 @@ export default async function Mark({ params, searchParams }: { params: Promise<{
         ) : <div className="field"><label htmlFor="score">Marks out of {a.maxScore}</label><input id="score" name="score" type="text" inputMode="decimal" required maxLength={6} defaultValue={marked ? String(sub!.score) : ""} /></div>}
         <div className="field"><label htmlFor="feedback">Feedback for the student <span className="muted">(optional)</span></label><textarea id="feedback" name="feedback" maxLength={2000} defaultValue={sub?.feedback ?? ""} /></div>
         {marked && <div className="field"><label htmlFor="reason">Reason for changing the mark</label><input id="reason" name="reason" type="text" maxLength={500} aria-describedby="reason-hint" /><span className="hint" id="reason-hint">Needed if the mark changes. It is recorded in the activity log.</span></div>}
+        <KeepDraft key={enrolmentId} userId={user.id} id={`mark:${aid}:${enrolmentId}`} base={sub?.gradedAt?.toISOString() ?? ""} done="saved" />
         <div className="row"><button className="btn" type="submit">Save mark</button>{waiting > 0 && <button className="btn ghost" type="submit" name="next" value="yes">Save and mark the next ({waiting} waiting)</button>}</div>
       </form>
     </div>

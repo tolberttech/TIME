@@ -1,11 +1,12 @@
 import { saveLessonAction } from "@/app/teaching-actions";
 import { LessonEditor } from "@/components/lesson-editor";
+import { KeepDraft } from "@/components/keep-draft";
 import { LessonFileField } from "@/components/lesson-uploads";
 import type { LessonFileRef } from "@/lib/lesson-media";
 
 type Values = { id?: string; moduleId?: string; title?: string; kind?: "ONLINE" | "PRACTICAL"; body?: string; minutes?: number | null; resourceUrl?: string | null; videoUrl?: string | null; files?: LessonFileRef[]; status?: string };
 
-export function LessonForm({ classId, modules, lesson = {} }: { classId: string; modules: { id: string; title: string }[]; lesson?: Values }) {
+export function LessonForm({ classId, userId, base, modules, lesson = {} }: { classId: string; userId: string; base: string; modules: { id: string; title: string }[]; lesson?: Values }) {
   return (
     <form className="card form" action={saveLessonAction}>
       <input type="hidden" name="classId" value={classId} />
@@ -40,6 +41,7 @@ export function LessonForm({ classId, modules, lesson = {} }: { classId: string;
         <div className="field"><label htmlFor="resourceUrl">Link to notes, slides or audio <span className="muted">(optional)</span></label><input id="resourceUrl" name="resourceUrl" type="text" inputMode="url" maxLength={500} placeholder="https://" defaultValue={lesson.resourceUrl ?? ""} /></div>
       </div>
       <LessonFileField files={lesson.files ?? []} />
+      <KeepDraft userId={userId} id={`lesson:${lesson.id ?? `new:${classId}`}`} base={base} done="saved" />
       {lesson.status === "PUBLISHED" ? (
         <div className="stack" style={{ gap: 6 }}><p className="small muted">Students can already open this lesson. They see your changes as soon as you save.</p><div><button className="btn" type="submit">Save changes</button></div></div>
       ) : (

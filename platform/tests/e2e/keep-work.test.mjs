@@ -1,7 +1,7 @@
 // What a student writes is kept on the phone until it is handed in; a timed quiz shows and keeps its time.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { as, PEOPLE, setUpClass, submit, testDb, URL_BASE, useApp } from "./helpers.mjs";
+import { as, DESK, PEOPLE, setUpClass, submit, testDb, URL_BASE, useApp } from "./helpers.mjs";
 
 const ctx = useApp();
 const ESSAY = "On Monday the shop sold rice, and I wrote it in the cash book.";
@@ -70,4 +70,49 @@ test("on a shared phone, the next person finds nothing", async () => {
   await phone.goto(at("w1"));
   assert.equal(await phone.inputValue("#text"), ESSAY, "only what Ama handed in");
   await phone.context().close();
+});
+
+test("a paper exam: marks for the whole class on one sheet, all saved or none", async () => {
+  await testDb(`INSERT INTO assessment (id, "classId", title, category, kind, instructions, "maxScore", status) VALUES ('o1', $1, 'Final exam', 'FINAL', 'OFFLINE', 'On paper.', 50, 'OPEN')`, [classId]);
+  const leo = await as(ctx, PEOPLE.lecturer, DESK);
+  const marks = async () => (await testDb(`SELECT u.name, s.score FROM submission s JOIN enrolment e ON e.id = s."enrolmentId" JOIN "user" u ON u.id = e."userId" WHERE s."assessmentId" = 'o1' ORDER BY u.name`)).map((m) => `${m.name} ${m.score}`);
+  await leo.goto(`${URL_BASE}/teach/${classId}/assessments/o1`);
+  await leo.click('a:has-text("Enter marks for the whole class")');
+  await leo.waitForURL("**/marks");
+  await leo.getByLabel("Ama Kollie").fill("41.5");
+  await leo.getByLabel("Ben Dolo").fill("60");
+  await submit(leo, 'button:has-text("Save marks")');
+  await leo.locator('.notice.error:has-text("Check the mark for Ben Dolo")').waitFor();
+  assert.deepEqual(await marks(), []);
+  await leo.waitForFunction(() => [...document.querySelectorAll(".mark-sheet input")].map((i) => i.value).join() === "41.5,60");
+  await leo.getByLabel("Ben Dolo").fill("");
+  await submit(leo, 'button:has-text("Save marks")');
+  await leo.locator('.notice.ok:has-text("1 mark saved")').waitFor();
+  assert.deepEqual(await marks(), ["Ama Kollie 41.5"]);
+  assert.equal(await leo.locator(".mark-sheet input").count(), 1, "a mark already given is changed with a reason, elsewhere");
+  if (process.env.SHOT_DIR) await leo.screenshot({ path: `${process.env.SHOT_DIR}/mark-sheet.png` });
+  await leo.getByLabel("Ben Dolo").fill("30");
+  await submit(leo, 'button:has-text("Save marks")');
+  await leo.locator('.notice.ok:has-text("Every student has a mark")').waitFor();
+  const told = await testDb(`SELECT u.name, n.body FROM notification n JOIN "user" u ON u.id = n."userId" WHERE n.title = 'Your work was marked: Final exam' ORDER BY u.name`);
+  assert.deepEqual(told.map((n) => `${n.name} ${n.body.slice(0, 11)}`), ["Ama Kollie 41.5 of 50.", "Ben Dolo 30 of 50. O"]);
+  await leo.context().close();
+});
+
+test("a lesson being written comes back, and not after it is saved", async () => {
+  await testDb(`INSERT INTO module (id, "courseId", title, sort) SELECT 'm1', "courseId", 'Week 1', 0 FROM course_class WHERE id = $1`, [classId]);
+  const leo = await as(ctx, PEOPLE.lecturer, DESK);
+  const page = `${URL_BASE}/teach/${classId}/content/new`;
+  await leo.goto(page);
+  await leo.fill("#title", "The cash book");
+  await leo.fill("#body", "A cash book lists every payment, each day.");
+  await leo.reload();
+  await leo.locator('.notice.info:has-text("We put back")').waitFor();
+  assert.deepEqual([await leo.inputValue("#title"), await leo.inputValue("#body")], ["The cash book", "A cash book lists every payment, each day."]);
+  await submit(leo, 'button:has-text("Save draft")');
+  await leo.locator(".notice.ok").first().waitFor();
+  await leo.goto(page);
+  assert.equal(await leo.inputValue("#title"), "");
+  assert.deepEqual(leo.problems, []);
+  await leo.context().close();
 });
