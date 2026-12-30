@@ -4,13 +4,13 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { back, firstProblem, UserProblem } from "@/lib/action-helpers";
-import { classLabel } from "@/lib/academics";
+import { classLabel, TRACK_LABEL } from "@/lib/academics";
 import { auth } from "@/lib/auth";
 import { MIN_PASSWORD } from "@/lib/auth-core";
 import { passwordProblem } from "@/lib/password-rules";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
-import { deleteUnusedEnrolment, enrolStudent } from "@/lib/enrol";
+import { deleteUnusedEnrolment, enrolStudent, moveEnrolment } from "@/lib/enrol";
 import { openIntake, takingApplications, tellWaiting } from "@/lib/intakes";
 import { notify } from "@/lib/notify";
 import { can, ROLE_LABEL } from "@/lib/permissions";
@@ -448,6 +448,37 @@ export async function addStudentsAction(form: FormData) {
   const done = added.length === 1 ? `${added[0]} was added.` : `${added.length} students were added.`;
   if (!problems.length) back(returnTo, "ok", done);
   back(returnTo, added.length ? "ok" : "error", `${added.length ? `${done} ` : ""}${[...new Set(problems)].join(" ")}`);
+}
+
+// Moves students between the weekday and the Saturday class of one course.
+export async function moveStudentsAction(form: FormData) {
+  const classId = String(form.get("classId") ?? ""), toId = String(form.get("toId") ?? "");
+  const returnTo = `/admin/classes/${encodeURIComponent(classId)}`;
+  const user = await requireActor("setup.manage", returnTo);
+  const ids = [...new Set(form.getAll("ids").map(String).filter(Boolean))];
+  if (!ids.length) back(returnTo, "error", "Tick the students to move first.");
+  if (ids.length > ADD_AT_ONCE) back(returnTo, "error", `Move at most ${ADD_AT_ONCE} students at a time.`);
+  const [from, to] = await Promise.all([classId, toId].map((id) => prisma.courseClass.findUnique({ where: { id }, include: { course: true, intake: true } })));
+  if (!from) back("/admin/classes", "error", "That class no longer exists.");
+  if (!to) back(returnTo, "error", "Choose the class to move them to.");
+  if (from.status === "ENDED") back(returnTo, "error", "This class has ended. Reopen it first.");
+
+  const moved: string[] = [], problems: string[] = [];
+  for (const id of ids) {
+    try {
+      const student = await prisma.$transaction((tx) => moveEnrolment(tx, id, classId, toId));
+      moved.push(student.name);
+      await audit({ actor: user, action: "enrolment.moved", summary: `${user.name} moved ${student.name} from ${classLabel(from)} to ${TRACK_LABEL[to.track]}`, entityType: "user", entityId: student.userId, meta: { from: classId, to: toId } });
+      await notify(student.userId, { title: `${to.course.title}: your class days changed`, body: `You are now in the ${TRACK_LABEL[to.track].toLowerCase()} class. Your lessons and payments came with you, and there is nothing more to pay for the change.`, href: "/my-classes" });
+    } catch (e) {
+      if (!(e instanceof UserProblem)) throw e;
+      problems.push(e.message);
+    }
+  }
+  revalidatePath("/admin");
+  const done = `${moved.length === 1 ? `${moved[0]} was` : `${moved.length} students were`} moved to ${TRACK_LABEL[to.track]}.`;
+  if (!problems.length) back(returnTo, "ok", done);
+  back(returnTo, moved.length ? "ok" : "error", `${moved.length ? `${done} ` : ""}${[...new Set(problems)].join(" ")}`);
 }
 
 // Undoes adding the wrong student. Once a student has paid or done any work, the record must stay,

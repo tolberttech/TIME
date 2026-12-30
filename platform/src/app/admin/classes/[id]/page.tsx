@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { contactOf } from "@/lib/phone";
 import { notFound } from "next/navigation";
-import { addStudentsAction, assignStaffAction, joinLinkAction, removeStaffAction, setClassStatusAction, updateClassSetupAction } from "@/app/academic-actions";
+import { addStudentsAction, assignStaffAction, joinLinkAction, moveStudentsAction, removeStaffAction, setClassStatusAction, updateClassSetupAction } from "@/app/academic-actions";
 import { endClassAction } from "@/app/certificate-actions";
 import { formatDate } from "@/lib/format";
 import { addPeopleAction } from "@/app/people-control-actions";
@@ -32,6 +32,11 @@ export default async function ClassPage({ params, searchParams }: { params: Prom
   const candidates = manage ? (await prisma.user.findMany({ where: { role: { in: ["LECTURER", "FACILITATOR"] }, status: "ACTIVE" }, orderBy: { name: "asc" } })).filter((u) => !assigned.has(u.id)) : [];
   const active = cls.enrolments.filter((e) => e.status === "ACTIVE").length;
   const centres = manage ? await prisma.studyCentre.findMany({ where: { active: true }, orderBy: { name: "asc" } }) : [];
+  // The same course on other days, where a student can be moved to.
+  const others = manage && cls.status !== "ENDED" && active > 0 ? await prisma.courseClass.findMany({
+    where: { courseId: cls.courseId, intakeId: cls.intakeId, id: { not: id }, status: { not: "ENDED" } },
+    include: { _count: { select: { enrolments: { where: { status: "ACTIVE" } } } } },
+  }) : [];
   const query = await searchParams;
   const find = typeof query.find === "string" ? query.find.trim().slice(0, 80) : "";
   const phoneKey = find ? normalisePhone(find) : null;
@@ -176,6 +181,28 @@ export default async function ClassPage({ params, searchParams }: { params: Prom
         <h2 id="roster-h">Students</h2>
         {control && <p className="small muted">Pause stops a student opening this class until you bring them back. Remove takes them out. Their work and payments are kept either way.</p>}
         <Roster enrolments={cls.enrolments} manage={canAdd} control={control} />
+        {others.length > 0 && (
+          <details>
+            <summary>Move students to other days</summary>
+            <form className="form" action={moveStudentsAction}>
+              <input type="hidden" name="classId" value={cls.id} />
+              <p className="small muted">Their lessons, attendance and payments go with them, and nothing is charged again. A student who has already handed in work here cannot be moved.</p>
+              <fieldset className="pick-list">
+                <legend>Who is moving?</legend>
+                {cls.enrolments.filter((e) => e.status === "ACTIVE").map((e) => (
+                  <label key={e.id}><input type="checkbox" name="ids" value={e.id} /><span><strong>{e.user.name}</strong><span className="small muted">{[contactOf(e.user), e.user.studentNumber].filter(Boolean).join(" · ")}</span></span></label>
+                ))}
+              </fieldset>
+              <div className="field">
+                <label htmlFor="move-to">Move them to</label>
+                <select id="move-to" name="toId" required defaultValue={others[0].id}>
+                  {others.map((o) => <option key={o.id} value={o.id}>{TRACK_LABEL[o.track]} ({o._count.enrolments}{o.capacity !== null ? ` of ${o.capacity}` : ""} enrolled)</option>)}
+                </select>
+              </div>
+              <div><button className="btn" type="submit">Move ticked students</button></div>
+            </form>
+          </details>
+        )}
       </section>
     </div>
   );

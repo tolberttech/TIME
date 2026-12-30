@@ -24,6 +24,7 @@ Students apply online only. If someone comes to the office or writes on WhatsApp
 - **Find one quickly:** search by name, phone or email, or choose a class to see only its applications. Each application shows how many places of the class are taken. After a decision you come back to the same list.
 - **Many applications at once:** tick the applications you have checked and choose **Approve ticked applications**, or **Approve all** to approve every one shown. Each is still checked on its own: if a class fills up, the rest are not approved and you are told which. Reject an application on its own, with a reason.
 - A full class cannot take another student.
+- **A student needs other days?** Open their class and choose **Move students to other days**, under the list of students. You can move one or several between the weekday and the Saturday class of the same course and intake. Lessons, attendance and payments go with them, and tuition is not charged again. A student who has already handed in work cannot be moved, because the marks belong to that class.
 - Requests to withdraw or defer arrive in the same inbox.
 - A newly enrolled student's class opens when Finance confirms their first payment. That part belongs to Finance.
 

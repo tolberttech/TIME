@@ -32,3 +32,28 @@ export async function deleteUnusedEnrolment(tx: Pick<Prisma.TransactionClient, "
   const none = { none: {} };
   return (await tx.enrolment.deleteMany({ where: { id, evaluatedAt: null, payments: none, refunds: none, progress: none, attendance: none, submissions: none, result: null, certificate: null, sponsorship: null } })).count > 0;
 }
+
+// Moves a student to the same course's class on other days, in the same intake. It is the same enrolment, so
+// lessons done, attendance, tuition and payments go with it and nothing is charged again. Work handed in and
+// marks belong to the assessments of the class, so a student who has any stays where they are.
+export async function moveEnrolment(tx: Prisma.TransactionClient, enrolmentId: string, fromId: string, toId: string) {
+  const enrolment = await tx.enrolment.findFirst({ where: { id: enrolmentId, classId: fromId, status: "ACTIVE" }, include: { user: { select: { name: true } }, class: true } });
+  if (!enrolment) throw new UserProblem("One student is no longer in this class.");
+  const { name } = enrolment.user;
+  // Moves into one class wait for each other, so its last place is given once.
+  await tx.$queryRaw`SELECT 1 FROM course_class WHERE id = ${toId} FOR UPDATE`;
+  const to = await tx.courseClass.findFirst({
+    where: { id: toId, NOT: { id: fromId }, courseId: enrolment.class.courseId, intakeId: enrolment.class.intakeId, status: { not: "ENDED" } },
+    include: { _count: { select: { enrolments: { where: { status: "ACTIVE" } } } } },
+  });
+  if (!to) throw new UserProblem("Choose a class of the same course and intake that has not ended.");
+  if (to.capacity !== null && to._count.enrolments >= to.capacity) throw new UserProblem("That class is full. Raise its places first.");
+  if (await tx.enrolment.findUnique({ where: { userId_classId: { userId: enrolment.userId, classId: toId } } })) throw new UserProblem(`${name} is or was already a student in that class.`);
+  if (await tx.classStaff.findUnique({ where: { classId_userId: { classId: toId, userId: enrolment.userId } } })) throw new UserProblem(`${name} teaches that class, so they cannot also be its student.`);
+  // The conditions are part of the change, so work handed in at the same moment is not left behind.
+  const moved = await tx.enrolment.updateMany({ where: { id: enrolmentId, classId: fromId, status: "ACTIVE", submissions: { none: {} }, result: null, certificate: null }, data: { classId: toId } });
+  if (!moved.count) throw new UserProblem(`${name} has already handed in work in this class, so their marks would be lost.`);
+  // More time given for this class's assessments means nothing in the other one.
+  await tx.extraTime.deleteMany({ where: { enrolmentId } });
+  return { userId: enrolment.userId, name };
+}
