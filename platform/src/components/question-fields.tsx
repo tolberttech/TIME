@@ -17,7 +17,7 @@ export function QuestionAnswers({ question: q }: { question: Omit<QuestionData, 
 }
 
 // The fields of a question, read by lib/question-form.ts. Styles show only the part for the kind chosen.
-export function QuestionFields({ marks = false, question: q }: { marks?: boolean; question?: QuestionData }) {
+export function QuestionFields({ marks = false, points = 1, question: q }: { marks?: boolean; points?: number; question?: QuestionData }) {
   return (
     <>
       <div className="grid">
@@ -28,7 +28,7 @@ export function QuestionFields({ marks = false, question: q }: { marks?: boolean
             <option value="SHORT">Short answer (the student types it)</option>
           </select>
         </div>
-        {marks && <div className="field"><label htmlFor="q-points">Marks</label><input id="q-points" name="points" type="text" inputMode="numeric" required maxLength={3} defaultValue="1" /></div>}
+        {marks && <div className="field"><label htmlFor="q-points">Marks</label><input id="q-points" name="points" type="text" inputMode="numeric" required maxLength={3} defaultValue={points} /></div>}
       </div>
       <div className="field"><label htmlFor="q-text">Question</label><textarea id="q-text" name="text" required maxLength={1000} style={{ minHeight: 60 }} defaultValue={q?.text} /></div>
       <fieldset className="q-for q-choice">

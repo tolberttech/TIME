@@ -71,7 +71,10 @@ export default async function AssessmentPage({ params, searchParams }: { params:
               <div className="row between"><h3>{i + 1}. {q.text}</h3><span className="muted small">{q.points} {q.points === 1 ? "mark" : "marks"}</span></div>
               <QuestionAnswers question={q} />
               {handedIn.length > 0 && <p className="small muted">{rightCount(q)} of {handedIn.length} answered this correctly.</p>}
-              {a.status === "DRAFT" && <form action={deleteQuestionAction}>{hidden}<input type="hidden" name="questionId" value={q.id} /><button className="btn ghost sm" type="submit">Remove question</button></form>}
+              <div className="row">
+                <Link className="btn ghost sm" href={`/teach/${id}/assessments/${aid}/questions/${q.id}`} aria-label={`${a.status === "DRAFT" ? "Change" : "Correct the answer to"} question ${i + 1}`}>{a.status === "DRAFT" ? "Change" : "Correct the right answer"}</Link>
+                {a.status === "DRAFT" && <form action={deleteQuestionAction}>{hidden}<input type="hidden" name="questionId" value={q.id} /><button className="btn ghost sm" type="submit">Remove question</button></form>}
+              </div>
             </div>
           ))}
           {a.status === "DRAFT" && (
@@ -87,7 +90,7 @@ export default async function AssessmentPage({ params, searchParams }: { params:
               <QuestionFields marks />
               <div><button className="btn ghost" type="submit">Add question</button></div>
             </form>
-          ) : <p className="muted small">Questions cannot be changed once the quiz has been opened.</p>}
+          ) : <p className="muted small">Once the quiz has been opened, only the right answer to a question can be corrected.</p>}
           {a.answersShownAt ? <p className="notice ok">Students who handed in this quiz can see the right answers, since {formatDateTime(a.answersShownAt)}.</p> : a.status === "CLOSED" && handedIn.length > 0 && (
             <form className="card stack" action={showAnswersAction}>
               {hidden}
