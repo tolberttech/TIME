@@ -18,6 +18,12 @@ export default async function Sessions({ params, searchParams }: { params: Promi
   const now = new Date();
   // Without a meeting link, an online class is held in the classroom here.
   const inside = Boolean(livekitKeys());
+  const past = sessions.filter((s) => s.startsAt <= now).reverse();
+  const groups = [
+    ["to-take", "Attendance to take", past.filter((s) => !s.attendance.length)],
+    ["coming", "Coming sessions", sessions.filter((s) => s.startsAt > now)],
+    ["past", "Past sessions", past.filter((s) => s.attendance.length)],
+  ] as const;
   return (
     <div className="stack lg">
       <div className="stack">
@@ -27,10 +33,13 @@ export default async function Sessions({ params, searchParams }: { params: Promi
         <TeachNav classId={id} access={access} />
         <Notices params={await searchParams} />
       </div>
-      <div tabIndex={0} className="table-wrap"><table>
-        <thead><tr><th>When</th><th>Session</th><th>Kind</th><th>Attendance</th><th>Recording</th><th></th></tr></thead>
-        <tbody>
-          {sessions.map((s) => {
+      {sessions.length === 0 && <p className="card">No sessions yet. Add the first one below.</p>}
+      {groups.map(([key, heading, list]) => list.length > 0 && (
+        <section className="stack" key={key} aria-labelledby={`${key}-h`}>
+          <h2 id={`${key}-h`}>{heading}</h2>
+          <div tabIndex={0} className="table-wrap"><table>
+            <thead><tr><th>When</th><th>Session</th><th>Kind</th><th>Attendance</th><th>Recording</th><th></th></tr></thead>
+            <tbody>{list.map((s) => {
             const present = s.attendance.filter((a) => a.status === "PRESENT").length;
             return (
               <tr key={s.id}>
@@ -48,7 +57,8 @@ export default async function Sessions({ params, searchParams }: { params: Promi
                     </form>
                   ) : <span className="muted">—</span>}
                 </td>
-                <td><Link className="btn ghost sm" href={`/teach/${id}/sessions/${s.id}`}>Take attendance</Link>
+                <td><div className="row"><Link className="btn ghost sm" href={`/teach/${id}/sessions/${s.id}`} aria-label={`Take attendance for ${s.title}`}>Take attendance</Link>
+                  {s.startsAt > now && !s.attendance.length && <Link className="btn ghost sm" href={`/teach/${id}/sessions/${s.id}/change`} aria-label={`Change ${s.title}`}>Change</Link>}</div>
                   {s.startsAt > now && !s.attendance.length && (
                     <details className="cancel-session"><summary>Cancel session</summary>
                       <form action={cancelSessionAction}>
@@ -60,10 +70,10 @@ export default async function Sessions({ params, searchParams }: { params: Promi
                   )}</td>
               </tr>
             );
-          })}
-          {sessions.length === 0 && <tr><td colSpan={6}>No sessions yet.</td></tr>}
-        </tbody>
-      </table></div>
+            })}</tbody>
+          </table></div>
+        </section>
+      ))}
       <form className="card form" action={createSessionAction}>
         <h2>Add a session</h2>
         <input type="hidden" name="classId" value={id} />
