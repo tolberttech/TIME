@@ -1,20 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { checkPracticeAction, type Checked } from "@/app/practice-actions";
 import { Icon } from "@/components/icons";
 
-type Question = { id: string; type: "CHOICE" | "TRUE_FALSE" | "SHORT"; text: string; options: string[]; done: boolean };
+type Question = { id: string; type: "CHOICE" | "TRUE_FALSE" | "SHORT"; text: string; options: string[]; done: boolean; lesson?: { id: string; title: string } };
 
 // Practice questions at the end of a lesson. The right answer comes only after the student has tried.
-export function Practice({ classId, questions }: { classId: string; questions: Question[] }) {
+export function Practice({ classId, questions, title = "Practice questions", intro = "See what you remember. These do not count toward your grade, and you can try as often as you like." }: { classId: string; questions: Question[]; title?: string; intro?: string }) {
   const [right, setRight] = useState(() => new Set(questions.filter((q) => q.done).map((q) => q.id)));
   const all = right.size === questions.length;
   return (
     <section className="stack practice" aria-labelledby="practice-h">
       <div className="stack" style={{ gap: 4 }}>
-        <h2 id="practice-h">Practice questions</h2>
-        <p className="muted small">See what you remember. These do not count toward your grade, and you can try as often as you like.</p>
+        <h2 id="practice-h">{title}</h2>
+        <p className="muted small">{intro}</p>
       </div>
       {questions.map((q, i) => <One key={q.id} classId={classId} q={q} n={i + 1} onRight={() => setRight((s) => new Set(s).add(q.id))} />)}
       <p className={all ? "notice ok" : "muted small"} role="status">{all ? "Well done! You have answered every question correctly." : `${right.size} of ${questions.length} answered correctly so far.`}</p>
@@ -61,6 +62,7 @@ function One({ classId, q, n, onRight }: { classId: string; q: Question; n: numb
         {result && (
           <div className={`notice ${result.right ? "ok" : "info"}`}>
             <strong>{result.right ? "Correct." : "Not quite."}</strong>{!result.right && <> The answer is: {result.answer}.</>}
+            {q.lesson && !result.right && <p style={{ marginTop: 4, fontWeight: 400 }}>Read it again: <Link href={`/learn/${classId}/${q.lesson.id}`}>{q.lesson.title}</Link></p>}
             {result.reason && <p style={{ whiteSpace: "pre-line", marginTop: 4, fontWeight: 400 }}>{result.reason}</p>}
           </div>
         )}

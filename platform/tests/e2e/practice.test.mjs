@@ -74,6 +74,35 @@ test("a student answers, sees why, and tries again; the answer is not in the pag
   await ama.context().close();
 });
 
+test("quick revision mixes questions from finished lessons, the hard ones first", async () => {
+  const revise = `${URL_BASE}/learn/${classId}/revise`;
+  await testDb(`INSERT INTO lesson (id, "moduleId", title, kind, body, status, sort, "updatedAt") VALUES
+    ('l2', 'm1', 'Receipts', 'ONLINE', 'Text', 'PUBLISHED', 2, now()), ('l3', 'm1', 'Later lesson', 'ONLINE', 'Text', 'PUBLISHED', 3, now()), ('l4', 'm1', 'Hidden lesson', 'ONLINE', 'Text', 'DRAFT', 4, now())`);
+  await testDb(`INSERT INTO practice_question (id, "lessonId", type, text, options, "correctIndex", accepted, reason) VALUES
+    ('r2', 'l2', 'TRUE_FALSE', 'A receipt proves a sale.', '{True,False}', 0, '{}', 'secret reason'),
+    ('r3', 'l3', 'TRUE_FALSE', 'Not reached yet.', '{True,False}', 0, '{}', ''),
+    ('r4', 'l4', 'TRUE_FALSE', 'Not published.', '{True,False}', 0, '{}', '')`);
+  const [{ id: enrolmentId }] = await testDb('SELECT e.id FROM enrolment e JOIN "user" u ON u.id = e."userId" WHERE e."classId" = $1 AND u.email = $2', [classId, PEOPLE.ama.email]);
+  await testDb(`INSERT INTO lesson_progress ("enrolmentId", "lessonId") VALUES ($1, 'l2'), ($1, 'l4')`, [enrolmentId]);
+  const ama = await as(ctx, PEOPLE.ama);
+  await ama.goto(`${URL_BASE}/learn/${classId}`);
+  await ama.click('a:has-text("Quick revision")');
+  await ama.waitForURL(revise);
+  const sent = await (await ama.goto(revise)).text();
+  assert.doesNotMatch(sent, /secret reason|Not reached yet|Not published|correctIndex/);
+  assert.equal(await ama.locator(".practice form").count(), 3);
+  const first = ama.locator(".practice form").first();
+  assert.match(await first.innerText(), /A receipt proves a sale/, "a question never tried comes before those answered right today");
+  await first.locator('label:has-text("False")').click();
+  await first.locator('button:has-text("Check my answer")').click();
+  await first.locator('.notice:has-text("Read it again: Receipts")').waitFor();
+  await shot(ama, "revise-phone");
+  assert.deepEqual(ama.problems, []);
+  // Put things back for the next tests.
+  await testDb("DELETE FROM lesson WHERE id IN ('l2', 'l3', 'l4')");
+  await ama.context().close();
+});
+
 test("the lecturer sees the first tries, and corrects or removes a question", async () => {
   const leo = await as(ctx, PEOPLE.lecturer, DESK);
   await leo.goto(practice);

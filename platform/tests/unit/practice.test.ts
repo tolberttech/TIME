@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isHard, rightAnswer, share } from "../../src/lib/practice";
+import { isHard, pickRevision, rightAnswer, share } from "../../src/lib/practice";
 import { readQuestion } from "../../src/lib/question-form";
 
 const form = (o: Record<string, string>) => { const f = new FormData(); Object.entries(o).forEach(([k, v]) => f.set(k, v)); return f; };
@@ -23,5 +23,23 @@ describe("practice questions", () => {
     expect(share({ tried: 0, first: 0 })).toBe(0);
     expect(share({ tried: 3, first: 1 })).toBe(33);
     expect(rightAnswer({ type: "SHORT", options: [], correctIndex: -1, accepted: ["ledger"] })).toBe("ledger");
+  });
+});
+
+describe("quick revision", () => {
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
+  const q = (id: string, answer: { right: boolean; firstRight: boolean; answeredAt: Date } | null) => ({ id, answer });
+  it("asks what was hard first, then what is new, then the oldest, and leaves today's right answers for last", () => {
+    const list = [
+      q("today", { right: true, firstRight: false, answeredAt: ago(0.1) }),
+      q("easy-old", { right: true, firstRight: true, answeredAt: ago(9) }),
+      q("easy-new", { right: true, firstRight: true, answeredAt: ago(3) }),
+      q("once-wrong", { right: true, firstRight: false, answeredAt: ago(2) }),
+      q("new", null),
+      q("never-right", { right: false, firstRight: false, answeredAt: ago(0.1) }),
+    ];
+    expect(pickRevision(list).map((x) => x.id)).toEqual(["never-right", "new", "once-wrong", "easy-old", "easy-new", "today"]);
+    expect(pickRevision(list, 2)).toHaveLength(2);
+    expect(pickRevision([])).toEqual([]);
   });
 });
