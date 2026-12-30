@@ -134,6 +134,22 @@ test("written work is handed in, marked with feedback, and a changed mark needs 
   assert.match(await student.locator("main").innerText(), /Your mark: 18 of 20[\s\S]*Show the opening balance/);
   assert.equal(await student.locator("#text").count(), 0, "marked work cannot be changed");
   await student.context().close();
+
+  // The same words can be used again for the next student, with one tap each, and are kept like typed ones.
+  const [{ id: bens }] = await testDb('SELECT e.id FROM enrolment e JOIN "user" u ON u.id = e."userId" WHERE e."classId" = $1 AND u.email = $2', [classId, ben.email]);
+  await testDb(`UPDATE submission SET feedback = feedback || ' Well done Ama.' WHERE feedback IS NOT NULL`);
+  const markBen = `${URL_BASE}/teach/${classId}/assessments/${ids["Cash book exercise"]}/mark/${bens}`;
+  await leo.goto(markBen);
+  assert.deepEqual(await leo.locator(".again button").allInnerTexts(), ["Clear working.", "Show the opening balance next time."], "nothing that names Ama");
+  await leo.fill("#feedback", "A good start.");
+  await leo.click('.again button:has-text("opening balance")');
+  await leo.click('.again button:has-text("opening balance")');
+  assert.equal(await leo.inputValue("#feedback"), "A good start. Show the opening balance next time.");
+  if (process.env.SHOT_DIR) { await leo.setViewportSize({ width: 390, height: 844 }); await leo.screenshot({ path: `${process.env.SHOT_DIR}/comments-again.png`, fullPage: true }); }
+  await leo.reload();
+  await leo.locator('.notice.info:has-text("We put back")').waitFor();
+  assert.equal(await leo.inputValue("#feedback"), "A good start. Show the opening balance next time.");
+  assert.deepEqual(leo.problems, []);
   await leo.context().close();
 });
 
