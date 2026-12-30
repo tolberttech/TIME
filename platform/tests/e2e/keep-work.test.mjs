@@ -116,3 +116,45 @@ test("a lesson being written comes back, and not after it is saved", async () =>
   assert.deepEqual(leo.problems, []);
   await leo.context().close();
 });
+
+test("a closed quiz: the answers are seen only after the lecturer shows them, and then nobody can take it", async () => {
+  await testDb(`INSERT INTO assessment (id, "classId", title, category, kind, instructions, "maxScore", status) VALUES ('r1', $1, 'Cash quiz', 'CONTINUOUS', 'QUIZ', 'Answer both.', 2, 'OPEN')`, [classId]);
+  await testDb(`INSERT INTO question (id, "assessmentId", type, text, options, "correctIndex", accepted, points, sort) VALUES ('r1a', 'r1', 'CHOICE', 'What is an expense?', '{Rent,A sale}', 0, '{}', 1, 0), ('r1b', 'r1', 'SHORT', 'Name the daily book.', '{}', -1, '{cash book}', 1, 1)`);
+  const path = `${URL_BASE}/learn/${classId}/assess/r1`;
+  const ama = await as(ctx, PEOPLE.ama);
+  await ama.goto(path);
+  await submit(ama, 'button:has-text("Start the quiz")');
+  await ama.check('fieldset:has-text("What is an expense?") input[value="1"]');
+  await ama.fill("#q-r1b", "Cash Book");
+  await submit(ama, 'button:has-text("Hand in quiz")');
+  await ama.locator('.notice.ok:has-text("You scored 1 of 2")').waitFor();
+  const ben = await as(ctx, PEOPLE.ben);
+  await ben.goto(path);
+  await submit(ben, 'button:has-text("Start the quiz")');
+
+  const leo = await as(ctx, PEOPLE.lecturer, DESK);
+  await leo.goto(`${URL_BASE}/teach/${classId}/assessments/r1`);
+  assert.equal(await leo.locator('button:has-text("Show the answers")').count(), 0, "not while it is open");
+  assert.match(await leo.locator('.card:has-text("What is an expense?")').innerText(), /0 of 1 answered this correctly/);
+  await submit(leo, 'button:text-is("Close")');
+  await ama.goto(path);
+  assert.equal(await ama.locator("#review-h").count(), 0);
+  assert.ok(!/cash book/.test(await ama.content()), "closed is not enough: the page holds no answers");
+  await submit(leo, 'button:has-text("Show the answers to students")');
+  await leo.locator('.notice.ok:has-text("They have been told")').waitFor();
+  assert.equal(await leo.locator('button:has-text("Open again"), summary:has-text("Let them take it again")').count(), 0);
+
+  await ama.goto(path);
+  await ama.locator('article:has-text("What is an expense?") .pill:has-text("Not correct")').waitFor();
+  assert.match(await ama.locator('article:has-text("What is an expense?")').innerText(), /Rent\s+Right answer[\s\S]*A sale\s+Your answer/);
+  assert.equal(await ama.locator('article:has-text("Name the daily book.") .pill').innerText(), "Correct");
+  if (process.env.SHOT_DIR) await ama.screenshot({ path: `${process.env.SHOT_DIR}/quiz-review.png`, fullPage: true });
+
+  // Ben still has the quiz open on his phone. It is refused, and he is not shown the answers.
+  await submit(ben, 'button:has-text("Hand in quiz")');
+  await ben.locator('.notice.error:has-text("can no longer be handed in")').waitFor();
+  assert.ok(!/cash book/.test(await ben.content()));
+  const told = await testDb(`SELECT u.name FROM notification n JOIN "user" u ON u.id = n."userId" WHERE n.title = 'Quiz answers: Cash quiz'`);
+  assert.deepEqual(told.map((t) => t.name), ["Ama Kollie"]);
+  for (const p of [ama, ben, leo]) { assert.deepEqual(p.problems, []); await p.context().close(); }
+});

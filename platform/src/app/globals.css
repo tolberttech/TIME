@@ -1361,6 +1361,9 @@ html.app .chat-screen > .room-replying { margin-inline: 8px; }
 .lesson-editor .lesson-paper { max-width: none; padding: 18px 16px; }
 .card.plain-list { padding: 16px; }
 .practice-option { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); cursor: pointer; }
+.practice-option.seen { cursor: default; margin: 0; flex-wrap: wrap; justify-content: space-between; }
+.practice-option.seen .small { white-space: nowrap; }
+.practice-option.seen svg { display: inline; margin-right: 4px; vertical-align: -2px; }
 .practice-option input { margin-top: 4px; flex: none; }
 .practice-option:has(input:checked) { border-color: var(--ink); }
 .practice-option.right { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok); background: var(--ok-soft); }

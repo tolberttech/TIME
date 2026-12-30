@@ -48,7 +48,7 @@ export function normaliseAnswer(text: string): string {
     .replace(/\s+/g, " ");
 }
 
-type QuizQuestion = { id: string; type?: "CHOICE" | "TRUE_FALSE" | "SHORT"; correctIndex: number; accepted?: string[]; points: number };
+export type QuizQuestion = { id: string; type?: "CHOICE" | "TRUE_FALSE" | "SHORT"; correctIndex: number; accepted?: string[]; points: number };
 
 // Is one answer right? Choice questions compare the option chosen; short answers compare the text.
 export function isCorrect(q: QuizQuestion, answer: unknown): boolean {
