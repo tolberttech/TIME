@@ -13,6 +13,7 @@ import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { canEvaluate } from "@/lib/evaluation";
 import { CATEGORY_LABEL, PASS_MARK, WEIGHTS } from "@/lib/grading";
+import { revisable } from "@/lib/practice-results";
 import { attendancePercent, summarise } from "@/lib/progress";
 import { meetingService } from "@/lib/video";
 
@@ -43,6 +44,7 @@ export default async function LearnClass({ params, searchParams }: { params: Pro
   const lessons = modules.flatMap((m) => m.lessons);
   const summary = summarise(lessons, done);
   const att = attendancePercent(attendance.map((a) => a.status));
+  const toRevise = await prisma.practiceQuestion.count({ where: revisable(cls.courseId, enrolment.id) });
   const next = lessons.find((l) => l.kind === "ONLINE" && !done.has(l.id));
   return (
     <div className="stack lg">
@@ -111,6 +113,7 @@ export default async function LearnClass({ params, searchParams }: { params: Pro
         </div>
         <div className="row">
           {next && <Link className="btn" href={`/learn/${classId}/${next.id}`}>Continue: {next.title}</Link>}
+          {toRevise > 0 && <Link className="btn ghost" href={`/learn/${classId}/revise`}>Quick revision</Link>}
           <SaveForOffline lessons={lessons.length} paths={["/my-classes", `/learn/${classId}`, ...lessons.map((l) => `/learn/${classId}/${l.id}`)]} />
         </div>
       </section>

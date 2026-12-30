@@ -37,6 +37,7 @@ The balance is due **8 weeks after your first payment**. If it is not paid by th
 - **Calendar** in the menu shows every live class and due date in one list.
 - About a day before work is due, you are reminded if you have not handed it in. A week before a balance is due you are reminded of the amount and the date. After a week away, you are told which lesson is next.
 - Some lessons end with **Practice questions**. Choose an answer and tap **Check my answer** to see at once if you are right, and why. They do not count toward your grade, and you can try again as often as you like.
+- **Quick revision** on the class page mixes up to 10 practice questions from the lessons you finished. What you found hard comes first. A few minutes every few days helps you remember for the exam.
 - Open a lesson, study it, then choose **Mark lesson complete**. If it has a video, press **Play the video**; videos use mobile data and need a connection.
 - **Your classroom:** the class page looks like a classroom. The **board** at the top says when the next class is, or that it is on now. Below it you see your lecturer and classmates at their desks; a green dot means they are here now.
 - **Being in a live class:** when your lecturer starts, tap **Answer**, or **Enter the classroom** on the board. You see the lesson on the **board**, the **class** and the **chat**. Your microphone is off. Tap ✋ to raise your hand, and turn on your microphone when your lecturer calls on you. A class uses mobile data; keep your camera off to save it.

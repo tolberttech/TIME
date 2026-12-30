@@ -46,7 +46,7 @@ for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]]) {
 
   test(`a student's pages, on a ${size}`, async () => {
     const page = await as(ctx, PEOPLE.ama, viewport);
-    assert.deepEqual(await check(page, ["/dashboard", "/my-classes", "/fees", "/calendar", "/certificates", "/apply", "/help", "/community", "/messages", "/messages/new", "/notifications", "/people", "/account/settings", `/classroom/${classId}`, `/learn/${classId}`, `/learn/${classId}/l1`, `/learn/${classId}/notes`, `/learn/${classId}/find?q=book`, `/learn/${classId}/assess/w1`]), []);
+    assert.deepEqual(await check(page, ["/dashboard", "/my-classes", "/fees", "/calendar", "/certificates", "/apply", "/help", "/community", "/messages", "/messages/new", "/notifications", "/people", "/account/settings", `/classroom/${classId}`, `/learn/${classId}`, `/learn/${classId}/l1`, `/learn/${classId}/notes`, `/learn/${classId}/revise`, `/learn/${classId}/find?q=book`, `/learn/${classId}/assess/w1`]), []);
   });
 
   test(`an administrator's pages, on a ${size}`, async () => {
