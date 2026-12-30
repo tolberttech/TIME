@@ -29,6 +29,8 @@ The balance is due **8 weeks after your first payment**. If it is not paid by th
 - Inside a lesson, **Previous lesson** and **Next lesson** take you through the course in order.
 - **My classes**, then **Open class**, shows your progress, lessons, assessments, announcements and coming sessions.
 - Tap **Listen** above a lesson and your phone reads it aloud, marking the part it is reading. **Slower** helps you follow. It uses no data.
+- Tap **Bigger words** at the top of a lesson to make the text larger. Your phone remembers it.
+- If you miss a class, you are told when attendance is taken. Open the class and read the lessons to catch up. If you were there, tell your lecturer.
 - Tap **My notes** under a lesson to write what you want to remember. Your notes save by themselves, and your lecturer and classmates do not see them. **My notes** on the class page shows them all together, to revise from.
 - If something is not clear, tap **I don't understand something** under the lesson and ask. Your classmates do not see who asked. The answer appears under the lesson and you are notified.
 - **Calendar** in the menu shows every live class and due date in one list.

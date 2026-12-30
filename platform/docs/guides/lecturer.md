@@ -56,7 +56,7 @@ Choose some words or a line, then tap **Heading**, **Small heading**, **Bold**, 
 - **Live classes on Google Meet, Zoom or Teams:** create the meeting in that service as usual, then under **Sessions and attendance** add the session with its date, time and the meeting link. Every student is notified at once, and the class page shows **Join on Google Meet** (or Zoom, or Teams).
 - **Reminders and cancelling:** students, and you, are reminded before each session at the times each person chose under **Your account**. If a session will not take place, or has the wrong time, tap **Cancel session** beside it: students are told and their reminders stop. Then add it again with the right time.
 - **Recordings:** if you record the class, paste the recording's link next to the session afterwards (YouTube as Unlisted, or Google Drive). Students are notified, and it appears under **Recordings of past classes**.
-- **Attendance:** after each session choose **Take attendance**.
+- **Attendance:** after each session choose **Take attendance**. A student you mark absent is told, with a link to the class so they can catch up.
 - **Announcements:** post from the class page. Every student in the class is notified.
 - **Class discussion:** answer students' questions. You can remove a post that breaks the rules.
 

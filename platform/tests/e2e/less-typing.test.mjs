@@ -37,6 +37,22 @@ test("attendance: one tap for everyone else, and a mark already made stays", asy
   assert.deepEqual(marks.map((m) => `${m.name} ${m.status}`), ["Ama Kollie PRESENT", "Ben Dolo ABSENT"]);
 });
 
+test("someone marked absent is told once, so they can catch up", async () => {
+  const told = () => testDb(`SELECT u.name, n.title, n.href FROM notification n JOIN "user" u ON u.id = n."userId" WHERE n.title LIKE 'You missed:%'`);
+  assert.deepEqual(await told(), [], "the class has not been held yet");
+  const [{ id }] = await testDb('SELECT "sessionId" AS id FROM attendance LIMIT 1');
+  await testDb(`UPDATE class_session SET "startsAt" = now() at time zone 'utc' - interval '2 hours', title = 'Cash book class' WHERE id = $1`, [id]);
+  const save = async (name, mark) => {
+    await leo.goto(`${URL_BASE}/teach/${classId}/sessions/${id}`);
+    await leo.locator("fieldset", { hasText: name }).locator(`input[value="${mark}"]`).check();
+    await submit(leo, 'button:has-text("Save attendance")');
+    await leo.locator(".notice.ok").waitFor();
+  };
+  await save("Ama Kollie", "ABSENT");
+  await save("Ama Kollie", "ABSENT");
+  assert.deepEqual(await told(), [{ name: "Ama Kollie", title: "You missed: Cash book class", href: `/learn/${classId}` }]);
+});
+
 test("lessons and modules move up and down; a module is renamed, or removed only when empty", async () => {
   await testDb(`INSERT INTO module (id, "courseId", title, sort) VALUES ('m1', $1, 'Week 1', 0), ('m2', $1, 'Week 2', 1)`, [courseId]);
   // Two lessons with the same number, as copies made earlier can have.
