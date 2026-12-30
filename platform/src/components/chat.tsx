@@ -8,6 +8,7 @@ import { Avatar } from "@/components/avatar";
 import { Attachment } from "@/components/attachment";
 import { Icon } from "@/components/icons";
 import { useGrow } from "@/components/grow";
+import { OlderButton, useHoldPlace } from "@/components/older";
 import { MediaButtons } from "@/components/media-compose";
 import type { ChatFileRef } from "@/lib/chat-media";
 import { clock, dayLabel } from "@/lib/chat-format";
@@ -17,12 +18,32 @@ export type ChatMessage = { id: string; mine: boolean; authorId: string | null; 
 
 // An open chat: the messages, like a phone's messaging app, and the box to write in. A message
 // shows the moment it is sent; with no connection it waits and goes when the connection is back.
-export function Chat({ userId, conversationId, toUserId, group, blocked, closed = false, mayRemove = false, messages, max }: {
-  userId: string; conversationId?: string; toUserId?: string; group: boolean; blocked: boolean; closed?: boolean; mayRemove?: boolean; messages: ChatMessage[]; max: number;
+export function Chat({ userId, conversationId, toUserId, group, blocked, closed = false, mayRemove = false, messages: latest, older: from = null, max }: {
+  userId: string; conversationId?: string; toUserId?: string; group: boolean; blocked: boolean; closed?: boolean; mayRemove?: boolean; messages: ChatMessage[]; older?: string | null; max: number;
 }) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  // Messages from before the latest ones the server sends, once asked for. As new messages arrive the
+  // server's list moves on, so those that drop off its start are kept here.
+  const [earlier, setEarlier] = useState<ChatMessage[]>([]);
+  const [older, setOlder] = useState(from);
+  const [seen, setSeen] = useState(latest);
+  if (seen !== latest) {
+    setSeen(latest);
+    const at = latest.length ? seen.findIndex((m) => m.id === latest[0].id) : -1;
+    if (at > 0) setEarlier([...earlier, ...seen.slice(0, at)]);
+    // Too many arrived at once to join the two lists: start again from the newest.
+    else if (at < 0 && seen.length) { setEarlier([]); setOlder(from); }
+  }
+  const here = new Set(latest.map((m) => m.id));
+  const messages = [...earlier.filter((m) => !here.has(m.id)), ...latest];
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [unseen, setUnseen] = useState(false);
+  const atBottom = useRef(true);
+  const top = useRef(0);
+  const hold = useHoldPlace(box);
   const [text, setText] = useState("");
   // The message being corrected, and what was half written before that.
   const [editing, setEditing] = useState<{ id: string; body: string; before: string } | null>(null);
@@ -57,9 +78,38 @@ export function Chat({ userId, conversationId, toUserId, group, blocked, closed 
     return () => { window.removeEventListener(OUTBOX_EVENT, read); window.removeEventListener(SENT_EVENT, done); window.removeEventListener(TRIED_EVENT, tried); };
   }, [userId, conversationId, toUserId, mineHere, router]);
 
+  const newest = messages.at(-1);
   useEffect(() => {
-    box.current?.scrollTo({ top: box.current.scrollHeight });
-  }, [messages.length, pending.length]);
+    // Someone reading further up is not pulled down, unless they wrote it themselves.
+    if (atBottom.current || newest?.mine) box.current?.scrollTo({ top: box.current.scrollHeight });
+    else setUnseen(true);
+  }, [newest?.id, newest?.mine]);
+  useEffect(() => {
+    if (pending.length) box.current?.scrollTo({ top: box.current.scrollHeight });
+  }, [pending.length]);
+
+  async function showEarlier() {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const res = await fetch(`/api/messages/older?id=${conversationId}&before=${encodeURIComponent(older ?? "")}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(String(res.status));
+      const page: { messages: ChatMessage[]; older: string | null } = await res.json();
+      atBottom.current = false;
+      hold();
+      setEarlier((list) => [...page.messages, ...list]);
+      setOlder(page.older);
+    } catch {
+      setFailed(true);
+    }
+    setLoading(false);
+  }
+  // Moving up means reading; the way down to a new message passes through here too, so only "up" counts.
+  function scrolled(el: HTMLDivElement) {
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 80) { atBottom.current = true; setUnseen(false); }
+    else if (el.scrollTop < top.current) atBottom.current = false;
+    top.current = el.scrollTop;
+  }
 
   useEffect(() => {
     // The first refresh updates the unread counts in the menu; then it looks for new messages while in view.
@@ -92,6 +142,7 @@ export function Chat({ userId, conversationId, toUserId, group, blocked, closed 
     if (!confirm(`Remove this message by ${m.mine ? "you" : m.author} for everyone?`)) return;
     const result = await removeGroupMessageAction(m.id).catch(() => ({ error: "The message was not removed. Check your connection and try again." }));
     if ("error" in result) setProblem(result.error);
+    else setEarlier((list) => list.map((x) => (x.id === m.id ? { ...x, body: "This message was removed.", removed: true, canEdit: false, file: null } : x)));
     router.refresh();
   }
 
@@ -115,7 +166,8 @@ export function Chat({ userId, conversationId, toUserId, group, blocked, closed 
   let day = "";
   return (
     <>
-      <div className="thread" ref={box} role="log" aria-live="polite" aria-label="Messages">
+      <div className="thread" ref={box} role="log" aria-live={loading ? "off" : "polite"} aria-label="Messages" onScroll={(e) => scrolled(e.currentTarget)}>
+        {older && <OlderButton busy={loading} failed={failed} onClick={() => void showEarlier()} />}
         {messages.length === 0 && pending.length === 0 && <p className="thread-empty muted">No messages yet. Say hello.</p>}
         {messages.map((m, i) => {
           const newDay = m.day !== day;
@@ -164,6 +216,7 @@ export function Chat({ userId, conversationId, toUserId, group, blocked, closed 
           );
         })}
       </div>
+      {unseen && <p className="thread-new"><button type="button" onClick={() => box.current?.scrollTo({ top: box.current.scrollHeight })}>New messages ↓</button></p>}
       {blocked ? <p className="notice info" role="status">You cannot write in this conversation any more because one of you blocked the other.</p> : closed ? <p className="notice info" role="status">Only staff can write in this group just now.</p> : (
         <>
         {editing && (

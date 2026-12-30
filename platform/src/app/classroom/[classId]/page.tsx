@@ -15,7 +15,7 @@ import { presenceFor } from "@/lib/presence";
 import { Icon } from "@/components/icons";
 import { TeachNav } from "@/components/learning";
 import { classLabel } from "@/lib/academics";
-import { chatItems, chatPlace, markChatRead } from "@/lib/class-chat";
+import { chatPage, chatPlace, markChatRead } from "@/lib/class-chat";
 import { liveCall } from "@/lib/class-call";
 import { livekitKeys } from "@/lib/livekit";
 import { prisma } from "@/lib/db";
@@ -40,7 +40,7 @@ export default async function Classroom({ params }: { params: Promise<{ classId:
     },
   });
   if (!cls) notFound();
-  const [messages, call] = await Promise.all([chatItems(classId, user.id), liveCall({ classId }), markChatRead(classId, user.id)]);
+  const [messages, call] = await Promise.all([chatPage(classId, user.id), liveCall({ classId }), markChatRead(classId, user.id)]);
   const people = cls.staff.length + cls.enrolments.length;
   const everyone = [...cls.staff.map((s) => s.userId), ...cls.enrolments.map((e) => e.userId)];
   // Green dots only for those this person may write to.

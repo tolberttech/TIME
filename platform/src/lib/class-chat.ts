@@ -4,7 +4,7 @@ import { alertPhones } from "@/lib/push";
 import { classAccess } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
 import { classLabel } from "@/lib/academics";
-import { chatInclude, toChatItem, type ChatItem } from "@/lib/chat-items";
+import { chatInclude, pageOf, ROOM_PAGE, toChatItem, type ChatItem, type ChatPage } from "@/lib/chat-items";
 import { blockedBy } from "@/lib/people";
 import { accessProblem, feeStatuses, feeStatusOf } from "@/lib/fees-data";
 import { classCan, type ClassAccess } from "@/lib/permissions";
@@ -28,23 +28,33 @@ async function badges(classId: string): Promise<Map<string, string>> {
   return new Map(staff.map((s) => [s.userId, s.role === "LECTURER" ? "Lecturer" : "Facilitator"]));
 }
 
-// The latest messages, oldest first; or, with since, every message added or changed after that moment.
-export async function chatItems(classId: string, viewerId: string, since?: Date): Promise<ChatItem[]> {
-  const [rows, staff, blocked] = await Promise.all([
-    prisma.classChatMessage.findMany({
-      where: since ? { classId, updatedAt: { gt: since } } : { classId },
-      orderBy: { createdAt: since ? "asc" : "desc" },
-      take: since ? 200 : 150,
-      include: chatInclude,
-    }),
-    badges(classId),
-    blockedBy(viewerId),
-  ]);
-  const ordered = since ? rows : rows.reverse();
-  // Messages from someone the viewer blocked are left out of what they see.
-  return ordered
+type Rows = Parameters<typeof toChatItem>[0][];
+// Messages from someone the viewer blocked are left out of what they see.
+async function shownIn(classId: string, viewerId: string): Promise<(rows: Rows) => ChatItem[]> {
+  const [staff, blocked] = await Promise.all([badges(classId), blockedBy(viewerId)]);
+  return (rows) => rows
     .filter((m) => !m.authorId || !blocked.has(m.authorId))
     .map((m) => toChatItem(m, (a) => staff.get(a.id) ?? (a.role === "ADMIN" ? "Administrator" : "")));
+}
+
+// Every message added or changed after a moment, oldest first.
+export async function chatItems(classId: string, viewerId: string, since: Date): Promise<ChatItem[]> {
+  const [rows, shown] = await Promise.all([
+    prisma.classChatMessage.findMany({ where: { classId, updatedAt: { gt: since } }, orderBy: { createdAt: "asc" }, take: 200, include: chatInclude }),
+    shownIn(classId, viewerId),
+  ]);
+  return shown(rows);
+}
+
+// The latest messages, or those before one of them, oldest first.
+export async function chatPage(classId: string, viewerId: string, before?: string): Promise<ChatPage> {
+  const [found, pin, shown] = await Promise.all([
+    prisma.classChatMessage.findMany({ where: { classId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: ROOM_PAGE + 1, ...(before ? { cursor: { id: before }, skip: 1 } : {}), include: chatInclude }),
+    before ? null : prisma.classChatMessage.findFirst({ where: { classId, hiddenAt: null, pinnedAt: { not: null } }, orderBy: { pinnedAt: "desc" }, include: chatInclude }),
+    shownIn(classId, viewerId),
+  ]);
+  const { rows, older } = pageOf(found, ROOM_PAGE);
+  return { messages: shown(rows), older, pinned: pin ? shown([pin])[0] ?? null : null };
 }
 
 export const roomHref = (classId: string) => `/classroom/${classId}`;

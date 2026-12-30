@@ -7,10 +7,11 @@ import { Avatar } from "@/components/avatar";
 import { MediaButtons } from "@/components/media-compose";
 import { Icon } from "@/components/icons";
 import { useGrow } from "@/components/grow";
+import { OlderButton, useHoldPlace } from "@/components/older";
 import { LOCK_EVENT, tellLock } from "@/components/room-lock";
 import { tellCall } from "@/components/room-call";
 import type { LiveCall } from "@/lib/call-rules";
-import type { ChatItem, ChatResult } from "@/lib/chat-items";
+import type { ChatItem, ChatPage, ChatResult } from "@/lib/chat-items";
 import { canStillEdit, CHAT_MAX, CHAT_TIME, dayKey, dayLabel, splitLinks } from "@/lib/chat-text";
 
 // The words that differ between a class chat and the TIME Community.
@@ -32,7 +33,7 @@ type Props = {
   moderate: boolean;
   // May post announcements, which notify everyone.
   announce?: boolean;
-  initial: ChatItem[];
+  initial: ChatPage;
   initialLocked: boolean;
   serverNow: string;
   text: RoomText;
@@ -50,7 +51,12 @@ function Text({ body }: { body: string }) {
 }
 
 export function ChatRoom({ feed, me, staff, moderate, announce = false, initial, initialLocked, serverNow, text, send: sendAction, edit, remove, pin, lock }: Props) {
-  const [items, setItems] = useState<Map<string, ChatItem>>(() => new Map(initial.map((m) => [m.id, m])));
+  const [items, setItems] = useState<Map<string, ChatItem>>(() => new Map(initial.messages.map((m) => [m.id, m])));
+  // Where the messages before these start, and the pinned one when it is among them.
+  const [older, setOlder] = useState(initial.older);
+  const [farPin, setFarPin] = useState(initial.pinned);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [locked, setLocked] = useState(initialLocked);
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<ChatItem | null>(null);
@@ -65,10 +71,13 @@ export function ChatRoom({ feed, me, staff, moderate, announce = false, initial,
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const atBottom = useRef(true);
+  // While earlier messages wait to be loaded: the time of the first one here. "" when all are here.
+  const start = useRef(initial.older ? initial.messages[0]?.createdAt ?? serverNow : "");
+  const hold = useHoldPlace(log);
   useGrow(input, draft);
 
   const list = useMemo(() => [...items.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt)), [items]);
-  const pinned = list.find((m) => m.pinned) ?? null;
+  const pinned = list.find((m) => m.pinned) ?? (farPin && !items.has(farPin.id) ? farPin : null);
 
   const toBottom = useCallback((smooth = true) => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: smooth ? "smooth" : "auto" });
@@ -87,11 +96,17 @@ export function ChatRoom({ feed, me, staff, moderate, announce = false, initial,
       setOffline(false);
       tellLock(data.locked);
       if (data.call !== undefined) tellCall(data.call);
-      if (data.messages.length) {
+      // A change to a message that is not loaded here matters only when it is the pinned one.
+      const near = data.messages.filter((m) => m.createdAt >= start.current);
+      for (const m of data.messages) {
+        if (m.pinned) setFarPin(m);
+        else setFarPin((p) => (p?.id === m.id ? null : p));
+      }
+      if (near.length) {
         setItems((old) => {
           const next = new Map(old);
           let added = 0;
-          for (const m of data.messages) { if (!next.has(m.id) && m.authorId !== me) added++; next.set(m.id, m); }
+          for (const m of near) { if (!next.has(m.id) && m.authorId !== me) added++; next.set(m.id, m); }
           if (added && !atBottom.current) setUnseen((n) => n + added);
           return next;
         });
@@ -100,6 +115,28 @@ export function ChatRoom({ feed, me, staff, moderate, announce = false, initial,
       setOffline(true);
     }
   }, [feed, me]);
+
+  async function earlier(from: string): Promise<{ messages: ChatItem[]; older: string | null } | null> {
+    setLoading(true);
+    setFailed(false);
+    try {
+      const res = await fetch(`${feed}?before=${encodeURIComponent(from)}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(String(res.status));
+      const page: ChatPage = await res.json();
+      atBottom.current = false;
+      hold();
+      start.current = page.older ? page.messages[0]?.createdAt ?? start.current : "";
+      // What is already here is newer than what was just read.
+      setItems((old) => new Map([...page.messages.map((m) => [m.id, m] as const), ...old]));
+      setOlder(page.older);
+      return page;
+    } catch {
+      setFailed(true);
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
     const heard = (e: Event) => setLocked((e as CustomEvent<boolean>).detail);
@@ -156,7 +193,17 @@ export function ChatRoom({ feed, me, staff, moderate, announce = false, initial,
 
   // A quote shows the message as it reads now, if it was corrected or removed since.
   const quoted = (q: { id: string; body: string }) => { const now = items.get(q.id); return now ? (now.hidden ? "This message was removed." : now.body) : q.body; };
-  const jump = (id: string) => document.getElementById(`chat-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  // A pinned or quoted message may be further back: earlier ones are loaded until it is found.
+  const jump = async (id: string) => {
+    let from = older;
+    for (let i = 0; i < 10 && from && !loading && !document.getElementById(`chat-${id}`); i++) {
+      const page = await earlier(from);
+      if (!page) return;
+      from = page.older;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    document.getElementById(`chat-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
   const canWrite = staff || !locked;
   let lastDay = "";
 
@@ -175,9 +222,10 @@ export function ChatRoom({ feed, me, staff, moderate, announce = false, initial,
       {locked && staff && (
         <p className="room-paused" role="status"><Icon name="lock" size={14} /><span>Only staff can write just now.</span>{moderate && <button type="button" className="room-link" onClick={() => act(lock(false))}>Let everyone write</button>}</p>
       )}
-      <div className="room-log" ref={log} role="log" aria-live="polite" aria-label="Chat messages"
+      <div className="room-log" ref={log} role="log" aria-live={loading ? "off" : "polite"} aria-label="Chat messages"
         onScroll={(e) => { const el = e.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; if (atBottom.current) setUnseen(0); }}>
-        {list.length === 0 && (
+        {older && <OlderButton busy={loading} failed={failed} onClick={() => void earlier(older)} />}
+        {list.length === 0 && !older && (
           <div className="room-empty">
             <Icon name="chat" size={34} />
             <p><strong>{text.welcome}</strong></p>

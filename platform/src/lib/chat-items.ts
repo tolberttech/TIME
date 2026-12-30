@@ -61,3 +61,14 @@ export function toChatItem(m: Row, badge: (author: NonNullable<Row["author"]>) =
 }
 
 export type ChatResult = { ok: true } | { error: string };
+
+// What a room shows when it is opened: the latest messages, the one to ask from for earlier ones (null
+// when there are none), and the pinned message, however old it is.
+export type ChatPage = { messages: ChatItem[]; older: string | null; pinned: ChatItem | null };
+export const ROOM_PAGE = 150;
+
+// From rows read newest first, one more than a page: the page, oldest first, and where the earlier ones start.
+export function pageOf<R extends { id: string }>(found: R[], size: number): { rows: R[]; older: string | null } {
+  const rows = found.slice(0, size).reverse();
+  return { rows, older: found.length > size ? rows[0].id : null };
+}

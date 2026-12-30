@@ -7,7 +7,7 @@ import { RoomInfo } from "@/components/room-info";
 import { activeCount } from "@/lib/presence";
 import { Icon } from "@/components/icons";
 import { formatDateTime } from "@/lib/format";
-import { communityItems, communityLocked, communityPlace, latestAnnouncements, markCommunityRead } from "@/lib/community";
+import { communityLocked, communityPage, communityPlace, latestAnnouncements, markCommunityRead } from "@/lib/community";
 import { prisma } from "@/lib/db";
 import { ROLE_LABEL, type Role } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
@@ -18,7 +18,7 @@ export default async function Community() {
   const user = await requireUser();
   const place = communityPlace(user);
   const [messages, locked, announcements, members, active] = await Promise.all([
-    communityItems(user.id),
+    communityPage(user.id),
     communityLocked(),
     latestAnnouncements(3),
     prisma.user.count({ where: { status: "ACTIVE" } }),
