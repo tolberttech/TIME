@@ -3,6 +3,7 @@ import { BoardNow, Desks, LearnNav } from "@/components/class-front";
 import { Icon } from "@/components/icons";
 import { ClassSearch } from "@/components/class-search";
 import { KindPill, ProgressBar, ProgressRing } from "@/components/learning";
+import { MarksSoFar } from "@/components/marks-so-far";
 import { requestAppealAction } from "@/app/assessment-actions";
 import { Notices } from "@/components/notice";
 import { SaveForOffline } from "@/components/offline";
@@ -14,6 +15,7 @@ import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { canEvaluate } from "@/lib/evaluation";
 import { CATEGORY_LABEL, PASS_MARK, WEIGHTS } from "@/lib/grading";
+import { studentSoFar } from "@/lib/gradebook";
 import { revisable } from "@/lib/practice-results";
 import { attendancePercent, summarise } from "@/lib/progress";
 import { meetingService } from "@/lib/video";
@@ -46,6 +48,7 @@ export default async function LearnClass({ params, searchParams }: { params: Pro
   const summary = summarise(lessons, done);
   const att = attendancePercent(attendance.map((a) => a.status));
   const toRevise = await prisma.practiceQuestion.count({ where: revisable(cls.courseId, enrolment.id) });
+  const soFar = result ? null : studentSoFar(assessments);
   const next = lessons.find((l) => l.kind === "ONLINE" && !done.has(l.id));
   return (
     <div className="stack lg">
@@ -118,6 +121,8 @@ export default async function LearnClass({ params, searchParams }: { params: Pro
           <SaveForOffline lessons={lessons.length} paths={["/my-classes", `/learn/${classId}`, ...lessons.map((l) => `/learn/${classId}/${l.id}`)]} />
         </div>
       </section>
+
+      {soFar && <MarksSoFar marks={soFar} classId={classId} lecturers={lecturers.map((l) => l.userId)} revise={toRevise > 0} />}
 
       <section className="stack" aria-labelledby="lessons-h">
         <h2 id="lessons-h">Lessons</h2>

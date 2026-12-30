@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Icon } from "@/components/icons";
 import { ProgressBar } from "@/components/learning";
 import { attentionReasons, LESSON_GRACE_DAYS } from "@/lib/attention";
+import { studentSoFar } from "@/lib/gradebook";
+import { PASS_MARK } from "@/lib/grading";
 import { requireClassStaff } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
 import { dueFor, isOver } from "@/lib/due";
@@ -36,6 +38,7 @@ export default async function StudentInClass({ params }: { params: Promise<{ id:
   const missed = work.filter((a) => a.kind !== "OFFLINE" && isOver(a.dueAt, a.extraTime) && !a.submissions.some((s) => s.submittedAt || s.score !== null));
   // The same reasons as in the class list.
   const reasons = attentionReasons({ attendance: e.attendance.map((a) => a.status), lessonsExpected: expected.length, lessonsDone: expected.filter((l) => done.has(l.id)).length, missedWork: missed.length });
+  const soFar = marks ? studentSoFar(work) : null;
   const att = attendancePercent(e.attendance.map((a) => a.status));
   const last = e.progress.reduce<Date | null>((d, p) => (!d || p.completedAt > d ? p.completedAt : d), null);
   const { previous, next } = neighbours(classmates, enrolmentId);
@@ -75,6 +78,7 @@ export default async function StudentInClass({ params }: { params: Promise<{ id:
       {marks && (
         <section className="card stack" aria-labelledby="work-h">
           <h2 id="work-h">Work and marks</h2>
+          {soFar && <p className="muted">On what is marked so far: <strong>{soFar.percent}%</strong>. The pass mark is {PASS_MARK}.</p>}
           <ul className="lesson-list">
             {work.map((a) => {
               const s = a.submissions[0], scored = s?.score !== null && s?.score !== undefined, due = dueFor(a.dueAt, a.extraTime);
