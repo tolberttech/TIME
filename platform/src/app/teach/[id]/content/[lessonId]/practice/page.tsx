@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deletePracticeAction, savePracticeAction } from "@/app/practice-actions";
+import { addPracticeListAction, deletePracticeAction, savePracticeAction } from "@/app/practice-actions";
 import { Notices } from "@/components/notice";
 import { QuestionAnswers, QuestionFields } from "@/components/question-fields";
+import { QuestionList } from "@/components/question-list";
 import { requireClassStaff } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
 import { isHard, PRACTICE_MAX, share } from "@/lib/practice";
@@ -47,6 +48,12 @@ export default async function PracticePage({ params, searchParams }: { params: P
             );
           })}
         </section>
+      )}
+      {!editing && lesson.practice.length < PRACTICE_MAX && (
+        <details>
+          <summary>Paste many questions at once</summary>
+          <form className="card form" action={addPracticeListAction} style={{ marginTop: 10 }}>{hidden}<QuestionList key={lesson.practice.length} most={PRACTICE_MAX - lesson.practice.length} /></form>
+        </details>
       )}
       {editing || lesson.practice.length < PRACTICE_MAX ? (
         <form className="card form" id="form" key={editing?.id ?? `new-${lesson.practice.length}`} action={savePracticeAction}>
