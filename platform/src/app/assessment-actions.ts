@@ -241,6 +241,74 @@ export async function addQuestionListAction(form: FormData) {
   back(returnTo, "ok", `${what} added. Read them once before you open the quiz.`);
 }
 
+// Holds the quiz still while its questions, or the marks that depend on them, are changed.
+const holdQuiz = (tx: Prisma.TransactionClient, id: string) => tx.$queryRaw`SELECT id FROM assessment WHERE id = ${id} FOR UPDATE`;
+
+// While the quiz is a draft, everything about a question can change.
+export async function changeQuestionAction(form: FormData) {
+  const classId = String(form.get("classId") ?? ""), id = String(form.get("assessmentId") ?? ""), questionId = String(form.get("questionId") ?? "");
+  const quiz = `/teach/${classId}/assessments/${id}`, returnTo = `${quiz}/questions/${questionId}`;
+  const { user } = await requireMarker(classId);
+  const read = readQuestion(form);
+  if ("error" in read) back(returnTo, "error", read.error);
+  const points = questionPoints.safeParse(value(form, "points"));
+  if (!points.success) back(returnTo, "error", firstProblem(points.error));
+  const a = await prisma.$transaction(async (tx) => {
+    await holdQuiz(tx, id);
+    const q = await tx.question.findFirst({ where: { id: questionId, assessment: { id, classId, kind: "QUIZ", status: "DRAFT" } }, include: { assessment: true } });
+    if (!q) return null;
+    await tx.question.update({ where: { id: questionId }, data: { ...read.question, points: points.data } });
+    await tx.assessment.update({ where: { id }, data: { maxScore: { increment: points.data - q.points } } });
+    return q.assessment;
+  });
+  if (!a) back(quiz, "error", "Questions can be changed only while the quiz is a draft.");
+  await audit({ actor: user, action: "assessment.question_changed", summary: `${user.name} changed a question of "${a.title}"`, entityType: "assessment", entityId: id });
+  back(quiz, "ok", "Question changed.");
+}
+
+// Once the quiz has been opened only the right answer can be corrected. Everyone who handed it in is marked again.
+export async function correctAnswerAction(form: FormData) {
+  const classId = String(form.get("classId") ?? ""), id = String(form.get("assessmentId") ?? ""), questionId = String(form.get("questionId") ?? "");
+  const quiz = `/teach/${classId}/assessments/${id}`, returnTo = `${quiz}/questions/${questionId}`;
+  const { user } = await requireMarker(classId);
+  const old = await prisma.question.findFirst({ where: { id: questionId, assessment: { id, classId, kind: "QUIZ", status: { not: "DRAFT" } } }, include: { assessment: true } });
+  if (!old) back(quiz, "error", "That question is not in this quiz.");
+  const locked = await lockReason(classId);
+  if (locked) back(returnTo, "error", locked);
+  // Read like any question, with everything but the right answer taken from the one the students saw.
+  const all = new FormData();
+  for (const [key, v] of Object.entries({ type: old.type, text: old.text, options: old.options.join("\n"), correct: String(form.get("correct") ?? ""), truth: String(form.get("correct") ?? "") === "1" ? "TRUE" : String(form.get("correct") ?? "") === "2" ? "FALSE" : "", accepted: String(form.get("accepted") ?? "") })) all.set(key, v);
+  const read = readQuestion(all);
+  if ("error" in read) back(returnTo, "error", read.error);
+  const { correctIndex, accepted } = read.question;
+  if (correctIndex === old.correctIndex && accepted.join("\n") === old.accepted.join("\n")) back(quiz, "ok", "Nothing changed.");
+  const { changed, kept } = await prisma.$transaction(async (tx) => {
+    await holdQuiz(tx, id);
+    await tx.question.update({ where: { id: questionId }, data: { correctIndex, accepted } });
+    const questions = await tx.question.findMany({ where: { assessmentId: id } });
+    const work = await tx.submission.findMany({ where: { assessmentId: id, submittedAt: { not: null } }, include: { enrolment: { select: { userId: true, status: true, user: { select: { name: true } }, result: { select: { status: true } } } } } });
+    const changed: { name: string; userId: string; from: number | null; score: number }[] = [];
+    let kept = 0;
+    for (const s of work) {
+      // Handed in too late is still too late.
+      if (isLate(s.startedAt, old.assessment.timeLimitMinutes, s.submittedAt!)) continue;
+      const score = scoreQuiz(questions, (s.answers ?? {}) as Record<string, unknown>);
+      if (score === s.score) continue;
+      // A published result changes only through an appeal, so the mark under it stays too.
+      if (s.enrolment.result?.status === "PUBLISHED") { kept++; continue; }
+      await tx.submission.update({ where: { id: s.id }, data: { score, gradedAt: new Date() } });
+      changed.push({ name: s.enrolment.user.name, userId: s.enrolment.userId, from: s.score, score });
+    }
+    return { changed, kept };
+  }, { timeout: 20_000 });
+  const say = (q: { type: string; options: string[]; correctIndex: number; accepted: string[] }) => q.type === "SHORT" ? q.accepted.join(" / ") : q.options[q.correctIndex];
+  await audit({ actor: user, action: "assessment.answer_corrected", summary: `${user.name} corrected the right answer of a question in "${old.assessment.title}" from "${say(old)}" to "${say(read.question)}". Marks changed: ${changed.length}`, entityType: "assessment", entityId: id, meta: { questionId, marks: changed.map(({ name, from, score }) => ({ name, from, to: score })) } });
+  const up = changed.filter((c) => c.score > (c.from ?? 0)).length, down = changed.length - up;
+  if (changed.length) await notify(changed.map((c) => c.userId), { title: `Your mark changed: ${old.assessment.title}`, body: "The right answer to a question was corrected, so the quiz was marked again. Open it to see your mark.", href: `/learn/${classId}/assess/${id}` });
+  const people = (n: number) => `${n} ${n === 1 ? "student" : "students"}`;
+  back(quiz, "ok", `The right answer was corrected. ${changed.length ? `${[up && `${people(up)} went up`, down && `${people(down)} went down`].filter(Boolean).join(" and ")}. They have been told.` : "No mark changed."}${kept ? ` The marks of ${people(kept)} with a published result stay as they are.` : ""}`);
+}
+
 export async function deleteQuestionAction(form: FormData) {
   const classId = String(form.get("classId") ?? "");
   const id = String(form.get("assessmentId") ?? "");
@@ -549,11 +617,16 @@ export async function submitQuizAction(form: FormData) {
 
   const answers = Object.fromEntries(a.questions.map((q) => [q.id, value(form, `q-${q.id}`) ?? null]));
   const late = isLate(sub.startedAt, a.timeLimitMinutes, new Date());
-  const score = late ? 0 : scoreQuiz(a.questions, answers);
   // The "not yet handed in" check in the update stops a second hand-in from another tab.
-  const saved = await prisma.submission.updateMany({
-    where: { id: sub.id, submittedAt: null, assessment: { answersShownAt: null } },
-    data: { answers, submittedAt: new Date(), score, gradedAt: new Date(), feedback: late ? "Handed in after the time limit, so no marks were given. Ask your lecturer if your connection failed." : null },
+  const { saved, score } = await prisma.$transaction(async (tx) => {
+    // If a right answer is being corrected just now, wait for it, and mark with the corrected one.
+    await tx.$queryRaw`SELECT id FROM assessment WHERE id = ${assessmentId} FOR SHARE`;
+    const score = late ? 0 : scoreQuiz(await tx.question.findMany({ where: { assessmentId } }), answers);
+    const saved = await tx.submission.updateMany({
+      where: { id: sub.id, submittedAt: null, assessment: { answersShownAt: null } },
+      data: { answers, submittedAt: new Date(), score, gradedAt: new Date(), feedback: late ? "Handed in after the time limit, so no marks were given. Ask your lecturer if your connection failed." : null },
+    });
+    return { saved, score };
   });
   if (!saved.count) back(returnTo, "error", "This quiz has already been handed in or is over.");
   await audit({ actor: user, action: "assessment.submitted", summary: `${user.name} handed in the quiz "${a.title}" (${enrolment.class.course.title}): ${score} of ${a.maxScore}${late ? ", after the time limit" : ""}`, entityType: "assessment", entityId: assessmentId, meta: { score, late } });
