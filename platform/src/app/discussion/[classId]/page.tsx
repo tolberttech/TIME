@@ -13,6 +13,8 @@ import { requireUser } from "@/lib/session";
 
 export const metadata = { title: "Class discussion" };
 
+const PAGE = 50;
+
 export default async function Discussion({ params, searchParams }: { params: Promise<{ classId: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
   const { classId } = await params;
@@ -24,8 +26,15 @@ export default async function Discussion({ params, searchParams }: { params: Pro
   }
   const cls = await prisma.courseClass.findUnique({ where: { id: classId }, include: { course: true, intake: true, staff: true } });
   if (!cls) notFound();
+  const query = await searchParams;
+  // One question on its own, from a search.
+  const one = typeof query.thread === "string" ? query.thread.slice(0, 40) : "";
+  const where = { classId, parentId: null, ...(one ? { id: one } : {}) };
+  const total = await prisma.post.count({ where });
+  const pages = Math.max(1, Math.ceil(total / PAGE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(query.page)) || 1));
   const threads = await prisma.post.findMany({
-    where: { classId, parentId: null }, orderBy: { createdAt: "desc" }, take: 50,
+    where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PAGE, take: PAGE,
     include: { author: true, replies: { orderBy: { createdAt: "asc" }, include: { author: true } } },
   });
   const staffIds = new Set(cls.staff.map((s) => s.userId));
@@ -41,14 +50,15 @@ export default async function Discussion({ params, searchParams }: { params: Pro
         <h1>Class discussion</h1>
         <p className="muted">{classLabel(cls)}. Ask a question about the course, or help a classmate. Everyone in the class can read what you write.</p>
         {!access && <LearnNav classId={classId} />}
-        <Notices params={await searchParams} />
+        <Notices params={query} />
       </div>
       <form className="card form" action={postAction}>
         <input type="hidden" name="classId" value={classId} />
         <div className="field"><label htmlFor="new-post">Ask a question</label><textarea id="new-post" name="body" required minLength={2} maxLength={3000} /></div>
         <div><button className="btn" type="submit">Post question</button></div>
       </form>
-      {threads.length === 0 && <p className="muted">No questions yet. Be the first to ask.</p>}
+      {one && <p><Link href={`/discussion/${classId}`}>See every question</Link></p>}
+      {threads.length === 0 && !one && <p className="muted">No questions yet. Be the first to ask.</p>}
       {threads.map((t) => (
         <article className="card stack" key={t.id} id={`post-${t.id}`}>
           {t.hiddenAt ? <p className="muted">This question was removed by the lecturer.</p> : (
@@ -77,6 +87,13 @@ export default async function Discussion({ params, searchParams }: { params: Pro
           )}
         </article>
       ))}
+      {pages > 1 && (
+        <div className="pager">
+          {page > 1 ? <a className="btn ghost sm" href={`/discussion/${classId}?page=${page - 1}`}>Newer</a> : <span />}
+          <span className="muted small">Page {page} of {pages}</span>
+          {page < pages ? <a className="btn ghost sm" href={`/discussion/${classId}?page=${page + 1}`}>Older</a> : <span />}
+        </div>
+      )}
     </div>
   );
 }

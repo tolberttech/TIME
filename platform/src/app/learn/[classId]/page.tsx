@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BoardNow, Desks, LearnNav } from "@/components/class-front";
 import { Icon } from "@/components/icons";
+import { ClassSearch } from "@/components/class-search";
 import { KindPill, ProgressBar, ProgressRing } from "@/components/learning";
 import { requestAppealAction } from "@/app/assessment-actions";
 import { Notices } from "@/components/notice";
@@ -26,12 +27,12 @@ export default async function LearnClass({ params, searchParams }: { params: Pro
     prisma.lessonProgress.findMany({ where: { enrolmentId: enrolment.id } }),
     prisma.classSession.findMany({ where: { classId, startsAt: { gte: new Date(Date.now() - 2 * 60 * 60 * 1000) } }, orderBy: { startsAt: "asc" }, take: 5 }),
     prisma.attendance.findMany({ where: { enrolmentId: enrolment.id } }),
-    prisma.announcement.findMany({ where: { classId }, orderBy: { createdAt: "desc" }, take: 5, include: { author: true } }),
+    prisma.announcement.findMany({ where: { classId }, orderBy: { createdAt: "desc" }, take: 100, include: { author: true } }),
     prisma.assessment.findMany({ where: { classId, status: { not: "DRAFT" } }, orderBy: { createdAt: "asc" }, include: { submissions: { where: { enrolmentId: enrolment.id } } } }),
     // A result is shown to the student only once it is published.
     prisma.result.findFirst({ where: { enrolmentId: enrolment.id, status: "PUBLISHED" } }),
     prisma.approvalRequest.findFirst({ where: { type: "GRADE_APPEAL", status: "PENDING", payload: { path: ["enrolmentId"], equals: enrolment.id } } }),
-    prisma.classSession.findMany({ where: { classId, recordingUrl: { not: null } }, orderBy: { startsAt: "desc" }, take: 20 }),
+    prisma.classSession.findMany({ where: { classId, recordingUrl: { not: null } }, orderBy: { startsAt: "desc" }, take: 200 }),
   ]);
   // The class's lecturers and facilitators, for "Message your lecturer".
   const staff = await prisma.classStaff.findMany({ where: { classId, user: { status: "ACTIVE" } }, orderBy: { role: "asc" }, select: { userId: true, role: true } });
@@ -116,6 +117,7 @@ export default async function LearnClass({ params, searchParams }: { params: Pro
 
       <section className="stack" aria-labelledby="lessons-h">
         <h2 id="lessons-h">Lessons</h2>
+        {lessons.length > 0 && <ClassSearch classId={classId} />}
         {lessons.length === 0 && <p className="card">Your lecturer has not published lessons yet. They will appear here.</p>}
         {modules.filter((m) => m.lessons.length > 0).map((m) => (
           <div className="card stack" key={m.id} style={{ gap: 4 }}>

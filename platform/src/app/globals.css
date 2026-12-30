@@ -1430,3 +1430,5 @@ html[data-text="2"] .lesson-paper .lesson-body { zoom: 1.45; }
 .mark-sheet { list-style: none; margin: 0; padding: 0; }
 .mark-sheet li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .mark-sheet input { width: 6.5rem; text-align: right; }
+/* A word that was searched for. */
+mark { background: #ffe9a8; color: inherit; border-radius: 3px; padding: 0 2px; }
