@@ -11,6 +11,7 @@ import { prisma } from "@/lib/db";
 import { formatUsd, WARN_DAYS } from "@/lib/fees";
 import { feeStatuses } from "@/lib/fees-data";
 import { studentAgenda, teachingAgenda } from "@/lib/home";
+import { applicationsNow } from "@/lib/intakes";
 import { can, ROLE_LABEL } from "@/lib/permissions";
 import { requireUser } from "@/lib/session";
 import { waitingFor } from "@/lib/todo";
@@ -41,6 +42,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const waitingApplications = can(user.role, "classes.apply") && myEnrolments === 0
     ? await prisma.approvalRequest.count({ where: { requestedById: user.id, type: "APPLICATION", status: "PENDING" } })
     : 0;
+  // Until applications open, the first step is to choose courses to be told about.
+  const starting = can(user.role, "classes.apply") && myEnrolments === 0 && waitingApplications === 0;
+  const [applying, waits] = starting ? await Promise.all([applicationsNow(), prisma.courseInterest.count({ where: { userId: user.id } })]) : [null, 0];
   // Warn a student whose balance is due soon, or whose access is paused.
   const mine = can(user.role, "classes.apply") ? await prisma.enrolment.findMany({ where: { userId: user.id, status: "ACTIVE" }, select: { id: true } }) : [];
   const fees = [...(await feeStatuses(mine.map((e) => e.id))).values()];
@@ -86,6 +90,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <h2 id="start-h">Your application is with the registrar</h2>
           <p className="muted">You will get a notification here when they decide. Applying for another class is also fine.</p>
           <div className="row"><Link className="btn ghost sm" href="/apply">See your {waitingApplications === 1 ? "application" : "applications"}</Link></div>
+        </section>
+      ) : applying && !applying.open ? (
+        <section className="card start-card" aria-labelledby="start-h">
+          <p className="eyebrow">{waits > 0 ? "You are ready" : "Start here"}</p>
+          <h2 id="start-h">{applying.when.replace(/\.$/, "")}</h2>
+          <p className="muted">{waits > 0 ? `You will get a notification when ${waits === 1 ? "the course" : `any of the ${waits} courses`} you chose can be applied to.` : "Choose the courses you want now, and we will tell you as soon as you can apply. Applying is free."}</p>
+          <div className="row"><Link className={waits > 0 ? "btn ghost" : "btn"} href="/apply">{waits > 0 ? "Change my courses" : "Choose my courses"}</Link><Link className="btn ghost" href="/catalogue">Browse courses</Link></div>
         </section>
       ) : (
         <section className="card start-card" aria-labelledby="start-h">

@@ -1,13 +1,14 @@
-import { applyAction } from "@/app/academic-actions";
+import { applyAction, waitForCoursesAction } from "@/app/academic-actions";
 import { cancelRequestAction } from "@/app/actions";
 import { ApplicantFields } from "@/components/applicant-fields";
 import { ClassPicker } from "@/components/class-picker";
+import { CourseTicks } from "@/components/course-ticks";
 import { Notices } from "@/components/notice";
 import { RequestStatus } from "@/components/request-status";
 import { classLabel, MODE_LABEL, TRACK_LABEL } from "@/lib/academics";
 import { prisma } from "@/lib/db";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { openDueIntakes, takingApplications } from "@/lib/intakes";
+import { applicationsNow, openDueIntakes, takingApplications } from "@/lib/intakes";
 import { requireCapability } from "@/lib/session";
 
 export const metadata = { title: "Apply" };
@@ -29,6 +30,12 @@ export default async function Apply({ searchParams }: { searchParams: Promise<Re
   const taken = new Set([...mine.map((e) => e.classId), ...requests.filter((r) => r.status === "PENDING").map((r) => String((r.payload as { classId?: unknown }).classId))]);
   const available = open.filter((c) => !taken.has(c.id));
   const applied = await prisma.courseClass.findMany({ where: { id: { in: requests.map((r) => String((r.payload as { classId?: unknown }).classId)) } }, include: { course: true, intake: true } });
+  // Before applications open, a student can choose the courses to be told about.
+  const [soon, courses, waits] = open.length ? [null, [], []] : await Promise.all([
+    applicationsNow(),
+    prisma.course.findMany({ where: { active: true }, orderBy: [{ program: { sort: "asc" } }, { sort: "asc" }], select: { id: true, title: true, program: { select: { title: true } } } }),
+    prisma.courseInterest.findMany({ where: { userId: user.id }, select: { courseId: true } }),
+  ]);
   const label = new Map(applied.map((c) => [c.id, classLabel(c)]));
   // Coming from a course page (/apply?course=...): choose that course's first open class.
   const params = await searchParams;
@@ -43,8 +50,17 @@ export default async function Apply({ searchParams }: { searchParams: Promise<Re
         <Notices params={params} />
         {wantedTitle && <p className="notice">No class of {wantedTitle} is open for you to apply to right now. You can apply to another class below, or <a href="/catalogue">browse the courses</a>.</p>}
       </div>
-      {available.length === 0 ? (
-        <p className="card">{open.length === 0 ? "No classes are taking applications right now. Check again soon, or contact the TIME admissions office." : "You have applied to, or are enrolled in, every class that is open."}</p>
+      {soon ? (
+        <form className="card form" action={waitForCoursesAction} aria-labelledby="soon-h">
+          <div className="stack" style={{ gap: 6 }}>
+            <h2 id="soon-h">{soon.when.replace(/\.$/, "")}</h2>
+            <p className="muted">No classes are taking applications right now. Tick the courses you want, and we will tell you as soon as you can apply.</p>
+          </div>
+          <CourseTicks courses={courses.map((c) => ({ id: c.id, title: c.title, program: c.program.title }))} ticked={waits.map((w) => w.courseId)} />
+          <button className="btn" type="submit">{waits.length ? "Save my courses" : "Tell me when they open"}</button>
+        </form>
+      ) : available.length === 0 ? (
+        <p className="card">You have applied to, or are enrolled in, every class that is open.</p>
       ) : (
         <form className="card form" action={applyAction}>
           <ClassPicker
