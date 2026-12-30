@@ -1419,3 +1419,7 @@ form:has(#a-kind option[value="QUIZ"]:checked) .not-quiz, form:has(#a-kind optio
 html[data-text="1"] .lesson-paper .lesson-body { zoom: 1.2; }
 html[data-text="2"] .lesson-paper .lesson-body { zoom: 1.45; }
 @media print { .text-size { display: none; } }
+/* The clock of a timed quiz stays in sight. */
+.time-left { position: sticky; top: 8px; z-index: 6; width: fit-content; margin-left: auto; padding: 8px 16px; border-radius: 999px; background: var(--olive-deep); color: #fff; font-weight: 600; box-shadow: var(--shadow-1); }
+.time-left b { font-variant-numeric: tabular-nums; font-size: 1.1em; }
+.time-left.last { background: var(--red-deep); }

@@ -55,6 +55,8 @@ The balance is due **8 weeks after your first payment**. If it is not paid by th
 
 - Your mark is out of 100: continuous assessment 30, assignments and practical activities 20, midterm 20, final 30. The pass mark is **70**.
 - Written and practical work: type your answer, or add photos, documents or a voice recording (up to 5 files), and hand it in before the due date. If **What earns marks** is shown, read it before you start. You can change your work until it is marked. After the due date it can no longer be handed in.
+- What you write is kept on your phone until you hand it in. If the connection drops or the page closes, open the work again on the same phone and it is there. Tap **Hand in** when you have a connection. Photos and files are not kept this way: add them again.
+- A quiz with a time limit shows the time left. If time runs out while the page is open and connected, the answers you have given are handed in for you.
 - Quizzes: choose **Start the quiz**. If the quiz has a time limit, the clock starts then and does not stop. Choose **Hand in quiz** before time runs out: a quiz handed in after the time limit receives no marks. If your connection failed, tell your lecturer, who can let you take it again.
 - Your result appears on the class page once academic leadership has approved it. If you believe it is wrong, open **Appeal this result** and explain why.
 

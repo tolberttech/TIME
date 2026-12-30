@@ -1,5 +1,6 @@
 "use client";
 
+import { forgetDrafts } from "@/lib/drafts";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { flush, keepOnly, waiting } from "@/lib/outbox";
@@ -53,6 +54,7 @@ export function OfflineSupport({ userId }: { userId: string | null }) {
     try {
       const owner = localStorage.getItem(OWNER);
       if (owner && owner !== userId) { forget(); keepOnly(userId); }
+      forgetDrafts(localStorage, userId);
       localStorage.setItem(OWNER, userId);
     } catch { /* storage is switched off */ }
   }, [userId]);
