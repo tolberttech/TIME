@@ -32,6 +32,7 @@ The balance is due **8 weeks after your first payment**. If it is not paid by th
 - Tap **Bigger words** at the top of a lesson to make the text larger. Your phone remembers it.
 - If you miss a class, you are told when attendance is taken. Open the class and read the lessons to catch up. If you were there, tell your lecturer.
 - Tap **My notes** under a lesson to write what you want to remember. Your notes save by themselves, and your lecturer and classmates do not see them. **My notes** on the class page shows them all together, to revise from.
+- **Find a word in your lessons** on the class page looks through the lessons, your notes, the announcements and the discussion of that class.
 - If something is not clear, tap **I don't understand something** under the lesson and ask. Your classmates do not see who asked. The answer appears under the lesson and you are notified.
 - **Calendar** in the menu shows every live class and due date in one list.
 - About a day before work is due, you are reminded if you have not handed it in. A week before a balance is due you are reminded of the amount and the date. After a week away, you are told which lesson is next.
