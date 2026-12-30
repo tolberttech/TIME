@@ -6,6 +6,7 @@ import { KeepDraft } from "@/components/keep-draft";
 import { LessonFiles } from "@/components/lesson-files";
 import { GuideTable } from "@/components/marking-guide";
 import { Notices } from "@/components/notice";
+import { QuizReview } from "@/components/quiz-review";
 import { TimeLeft } from "@/components/time-left";
 import { requireEnrolment } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
@@ -19,7 +20,7 @@ export const metadata = { title: "Assessment" };
 export default async function TakeAssessment({ params, searchParams }: { params: Promise<{ classId: string; aid: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { classId, aid } = await params;
   const { user, enrolment, cls } = await requireEnrolment(classId);
-  // Drafts are invisible to students. The correct answers are never selected here.
+  // Drafts are invisible to students. The correct answers are not selected here.
   const a = await prisma.assessment.findFirst({
     where: { id: aid, classId, status: { not: "DRAFT" } },
     include: { questions: { orderBy: { sort: "asc" }, select: { id: true, type: true, text: true, options: true, points: true } } },
@@ -30,6 +31,8 @@ export default async function TakeAssessment({ params, searchParams }: { params:
   const open = a.status === "OPEN" && (!a.dueAt || a.dueAt > new Date()) && enrolment.status === "ACTIVE";
   const marked = sub?.score !== null && sub?.score !== undefined;
   const deadline = sub && !sub.submittedAt ? quizDeadline(sub.startedAt, a.timeLimitMinutes) : null;
+  // The one place where the right answers reach a student: the quiz is closed, the lecturer has shown them, and this student handed it in.
+  const review = a.kind === "QUIZ" && a.status === "CLOSED" && a.answersShownAt && sub?.submittedAt ? await prisma.question.findMany({ where: { assessmentId: aid }, orderBy: { sort: "asc" } }) : null;
   const hidden = <><input type="hidden" name="classId" value={classId} /><input type="hidden" name="assessmentId" value={aid} /></>;
   return (
     <div className="stack lg" style={{ maxWidth: 760 }}>
@@ -72,7 +75,11 @@ export default async function TakeAssessment({ params, searchParams }: { params:
         </form>
       ) : <p className="card">This quiz is closed.</p>)}
 
-      {a.kind === "QUIZ" && sub && !sub.submittedAt && (
+      {review && <QuizReview questions={review} answers={(sub!.answers ?? {}) as Record<string, unknown>} />}
+
+      {a.kind === "QUIZ" && sub && !sub.submittedAt && a.answersShownAt && <p className="card">This quiz is over. You did not hand it in.</p>}
+
+      {a.kind === "QUIZ" && sub && !sub.submittedAt && !a.answersShownAt && (
         <form className="form" action={submitQuizAction}>
           {hidden}
           {deadline && <p className="notice info">Hand in by {formatDateTime(deadline)} (Liberia time). Answers handed in late get no marks. When the time runs out, the answers you have given are handed in for you if this page is open and connected.</p>}

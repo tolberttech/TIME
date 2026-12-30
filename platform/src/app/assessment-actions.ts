@@ -73,6 +73,29 @@ export async function createAssessmentAction(form: FormData) {
   back(`/teach/${classId}/assessments/${a.id}`, "ok", d.kind === "QUIZ" ? "Quiz created. Add its questions, then open it." : "Assessment created as a draft. Open it when students should see it.");
 }
 
+const ANSWERS_SEEN = "The answers of this quiz have been shown to students, so it cannot be taken again. Make a copy and change its questions instead.";
+
+// Shows the right answers of a closed quiz to the students who handed it in, so they can learn from it.
+// It cannot be taken back: from then on nobody can take the quiz.
+export async function showAnswersAction(form: FormData) {
+  const classId = String(form.get("classId") ?? "");
+  const id = String(form.get("assessmentId") ?? "");
+  const returnTo = `/teach/${classId}/assessments/${id}`;
+  const { user, cls } = await requireMarker(classId);
+  const a = await prisma.assessment.findFirst({ where: { id, classId, kind: "QUIZ" }, include: { submissions: { include: { enrolment: { select: { userId: true } } } } } });
+  if (!a) back(`/teach/${classId}/assessments`, "error", "That quiz is not in this class.");
+  if (a.answersShownAt) back(returnTo, "ok", "Your students can already see the answers.");
+  if (a.status !== "CLOSED") back(returnTo, "error", "Close the quiz first, then show the answers.");
+  // Someone who started a timed quiz before it closed may still finish it.
+  const now = new Date();
+  if (a.timeLimitMinutes && a.submissions.some((s) => !s.submittedAt && !isLate(s.startedAt, a.timeLimitMinutes, now))) back(returnTo, "error", "A student is still taking this quiz. Show the answers when their time is up.");
+  const shown = await prisma.assessment.updateMany({ where: { id, status: "CLOSED", answersShownAt: null }, data: { answersShownAt: now } });
+  if (!shown.count) back(returnTo, "error", "The quiz has just been changed. Look at it again.");
+  await audit({ actor: user, action: "assessment.answers_shown", summary: `${user.name} showed the answers of "${a.title}" to ${classLabel(cls)}`, entityType: "assessment", entityId: id });
+  await notify(a.submissions.filter((s) => s.submittedAt).map((s) => s.enrolment.userId), { title: `Quiz answers: ${a.title}`, body: "Go through your answers and see what was right.", href: `/learn/${classId}/assess/${id}` });
+  back(returnTo, "ok", "Students who handed in the quiz can now see the right answers. They have been told.");
+}
+
 export async function setAssessmentStatusAction(form: FormData) {
   const classId = String(form.get("classId") ?? "");
   const id = String(form.get("assessmentId") ?? "");
@@ -82,7 +105,9 @@ export async function setAssessmentStatusAction(form: FormData) {
   const a = await prisma.assessment.findFirst({ where: { id, classId }, include: { _count: { select: { questions: true } } } });
   if (!a || !status.success) back(`/teach/${classId}/assessments`, "error", "That assessment no longer exists.");
   if (status.data === "OPEN" && a.kind === "QUIZ" && a._count.questions === 0) back(returnTo, "error", "Add at least one question before opening the quiz.");
-  await prisma.assessment.update({ where: { id }, data: { status: status.data } });
+  // The condition is in the update itself, so a quiz can never be open with its answers shown.
+  const changed = await prisma.assessment.updateMany({ where: { id, ...(status.data === "OPEN" ? { answersShownAt: null } : {}) }, data: { status: status.data } });
+  if (!changed.count) back(returnTo, "error", ANSWERS_SEEN);
   await audit({ actor: user, action: "assessment.status", summary: `${user.name} ${status.data === "OPEN" ? "opened" : "closed"} "${a.title}" for ${classLabel(cls)}`, entityType: "assessment", entityId: id });
   if (status.data === "OPEN") await notify(await classMemberIds(classId), { title: `New assessment: ${a.title}`, body: `${cls.course.title}. ${a.dueAt ? "Check the due date and " : ""}open it from your class page.`, href: `/learn/${classId}/assess/${id}` });
   back(returnTo, "ok", status.data === "OPEN" ? "Students can now see and take this assessment." : "This assessment is closed to new work.");
@@ -298,6 +323,7 @@ export async function resetAttemptAction(form: FormData) {
   if (locked) back(returnTo, "error", locked);
   const sub = await prisma.submission.findFirst({ where: { assessmentId, enrolmentId, assessment: { classId } }, include: { assessment: true, enrolment: { include: { user: true } } } });
   if (!sub) back(returnTo, "error", "That student has no attempt to reset.");
+  if (sub.assessment.answersShownAt) back(returnTo, "error", ANSWERS_SEEN);
   await prisma.submission.delete({ where: { id: sub.id } });
   await audit({
     actor: user, action: "assessment.attempt_reset",
@@ -434,16 +460,17 @@ export async function submitQuizAction(form: FormData) {
   const sub = await prisma.submission.findUnique({ where: { assessmentId_enrolmentId: { assessmentId, enrolmentId: enrolment.id } } });
   if (!sub) back(returnTo, "error", "Start the quiz first.");
   if (sub.submittedAt) back(returnTo, "error", "You have already handed in this quiz.");
+  if (a.answersShownAt) back(returnTo, "error", "The answers of this quiz have been shown, so it can no longer be handed in.");
 
   const answers = Object.fromEntries(a.questions.map((q) => [q.id, value(form, `q-${q.id}`) ?? null]));
   const late = isLate(sub.startedAt, a.timeLimitMinutes, new Date());
   const score = late ? 0 : scoreQuiz(a.questions, answers);
   // The "not yet handed in" check in the update stops a second hand-in from another tab.
   const saved = await prisma.submission.updateMany({
-    where: { id: sub.id, submittedAt: null },
+    where: { id: sub.id, submittedAt: null, assessment: { answersShownAt: null } },
     data: { answers, submittedAt: new Date(), score, gradedAt: new Date(), feedback: late ? "Handed in after the time limit, so no marks were given. Ask your lecturer if your connection failed." : null },
   });
-  if (!saved.count) back(returnTo, "error", "You have already handed in this quiz.");
+  if (!saved.count) back(returnTo, "error", "This quiz has already been handed in or is over.");
   await audit({ actor: user, action: "assessment.submitted", summary: `${user.name} handed in the quiz "${a.title}" (${enrolment.class.course.title}): ${score} of ${a.maxScore}${late ? ", after the time limit" : ""}`, entityType: "assessment", entityId: assessmentId, meta: { score, late } });
   back(returnTo, late ? "error" : "ok", late ? "Your time had run out, so no marks were given. Ask your lecturer if your connection failed." : `Quiz handed in. You scored ${score} of ${a.maxScore}.`);
 }

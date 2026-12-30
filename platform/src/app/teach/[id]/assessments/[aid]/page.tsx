@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { changeDueAction, addQuestionAction, copyAssessmentAction, deleteQuestionAction, resetAttemptAction, saveGuideAction, setAssessmentStatusAction } from "@/app/assessment-actions";
+import { changeDueAction, addQuestionAction, copyAssessmentAction, deleteQuestionAction, resetAttemptAction, saveGuideAction, showAnswersAction, setAssessmentStatusAction } from "@/app/assessment-actions";
 import { GuideTable } from "@/components/marking-guide";
 import { Notices } from "@/components/notice";
 import { QuestionAnswers, QuestionFields } from "@/components/question-fields";
@@ -8,7 +8,7 @@ import { classLabel } from "@/lib/academics";
 import { requireClassStaff } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
-import { CATEGORY_LABEL } from "@/lib/grading";
+import { CATEGORY_LABEL, isCorrect } from "@/lib/grading";
 import { asGuide, guideText } from "@/lib/marking-guide";
 
 export const metadata = { title: "Assessment" };
@@ -26,6 +26,9 @@ export default async function AssessmentPage({ params, searchParams }: { params:
   const guide = asGuide(a.guide);
   const begun = a.submissions.some((s) => s.score !== null);
   const subs = new Map(a.submissions.map((s) => [s.enrolmentId, s]));
+  const handedIn = a.submissions.filter((s) => s.submittedAt);
+  const unfinished = a.submissions.length - handedIn.length;
+  const rightCount = (q: (typeof a.questions)[number]) => handedIn.filter((s) => isCorrect(q, ((s.answers ?? {}) as Record<string, unknown>)[q.id])).length;
   const hidden = <><input type="hidden" name="classId" value={id} /><input type="hidden" name="assessmentId" value={aid} /></>;
   return (
     <div className="stack lg">
@@ -36,10 +39,10 @@ export default async function AssessmentPage({ params, searchParams }: { params:
         <Notices params={await searchParams} />
         <p style={{ whiteSpace: "pre-line" }}>{a.instructions}</p>
         <div className="row">
-          {a.status !== "OPEN" && <form action={setAssessmentStatusAction}>{hidden}<input type="hidden" name="status" value="OPEN" /><button className="btn sm" type="submit">{a.status === "DRAFT" ? "Open to students" : "Open again"}</button></form>}
+          {a.status !== "OPEN" && !a.answersShownAt && <form action={setAssessmentStatusAction}>{hidden}<input type="hidden" name="status" value="OPEN" /><button className="btn sm" type="submit">{a.status === "DRAFT" ? "Open to students" : "Open again"}</button></form>}
           {a.status === "OPEN" && <form action={setAssessmentStatusAction}>{hidden}<input type="hidden" name="status" value="CLOSED" /><button className="btn ghost sm" type="submit">Close</button></form>}
         </div>
-        {a.kind !== "OFFLINE" && (
+        {a.kind !== "OFFLINE" && !a.answersShownAt && (
           <details>
             <summary>Change the due date</summary>
             <form className="inline-form" action={changeDueAction} style={{ marginTop: 10 }}>
@@ -59,6 +62,7 @@ export default async function AssessmentPage({ params, searchParams }: { params:
             <div className="card stack" key={q.id} style={{ gap: 6 }}>
               <div className="row between"><h3>{i + 1}. {q.text}</h3><span className="muted small">{q.points} {q.points === 1 ? "mark" : "marks"}</span></div>
               <QuestionAnswers question={q} />
+              {handedIn.length > 0 && <p className="small muted">{rightCount(q)} of {handedIn.length} answered this correctly.</p>}
               {a.status === "DRAFT" && <form action={deleteQuestionAction}>{hidden}<input type="hidden" name="questionId" value={q.id} /><button className="btn ghost sm" type="submit">Remove question</button></form>}
             </div>
           ))}
@@ -70,6 +74,14 @@ export default async function AssessmentPage({ params, searchParams }: { params:
               <div><button className="btn ghost" type="submit">Add question</button></div>
             </form>
           ) : <p className="muted small">Questions cannot be changed once the quiz has been opened.</p>}
+          {a.answersShownAt ? <p className="notice ok">Students who handed in this quiz can see the right answers, since {formatDateTime(a.answersShownAt)}.</p> : a.status === "CLOSED" && handedIn.length > 0 && (
+            <form className="card stack" action={showAnswersAction}>
+              {hidden}
+              <h3>Let students learn from it</h3>
+              <p>Students who handed it in will see each question, their own answer and the right one. This cannot be undone: nobody can take this quiz afterwards.{unfinished > 0 ? ` ${unfinished} ${unfinished === 1 ? "student has" : "students have"} started and not handed in, and will not be able to.` : ""} If another class still has to take the same questions, wait until they have.</p>
+              <div><button className="btn" type="submit">Show the answers to students</button></div>
+            </form>
+          )}
         </section>
       )}
 
@@ -106,7 +118,7 @@ export default async function AssessmentPage({ params, searchParams }: { params:
                   <td>
                     <div className="row">
                       {a.kind !== "QUIZ" && (a.kind === "OFFLINE" || s?.submittedAt) && <Link className="btn ghost sm" href={`/teach/${id}/assessments/${aid}/mark/${e.id}`}>{s?.score !== null && s?.score !== undefined ? "Change mark" : "Mark"}</Link>}
-                      {s && a.kind !== "OFFLINE" && (
+                      {s && a.kind !== "OFFLINE" && !a.answersShownAt && (
                         <details>
                           <summary className="small">Let them take it again</summary>
                           <form className="inline-form" action={resetAttemptAction} style={{ marginTop: 6 }}>

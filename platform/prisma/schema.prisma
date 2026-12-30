@@ -632,6 +632,8 @@ model Assessment {
   timeLimitMinutes Int?
   // When students who had not handed it in were reminded that it is due soon.
   remindedAt       DateTime?
+  // When the lecturer showed the right answers of a closed quiz. After that it cannot be opened or taken again.
+  answersShownAt   DateTime?
   // The marking guide: what earns marks, and how many. [{ label, points }]
   guide            Json?
   status           AssessmentStatus   @default(DRAFT)

@@ -68,6 +68,7 @@ Choose some words or a line, then tap **Heading**, **Small heading**, **Bold**, 
      - **Multiple choice:** two to six answers, one correct.
      - **True or false:** a statement that is true or false.
      - **Short answer:** the student types a word, name or number. List every answer you accept, one per line; capitals, extra spaces and punctuation are ignored. For a long written answer, set **Written work** instead.
+     - Under each question you see how many students answered it correctly, so you know what to teach again. After you **Close** a quiz, **Show the answers to students** lets those who handed it in go through their answers. This cannot be undone, and nobody can take the quiz afterwards.
    - **Offline:** work done on paper or in person; you enter the marks. **Enter marks for the whole class** gives you one sheet with every student.
 2. Choose **Open to students** when it is ready, and **Close** when it is over. Students are notified when it opens.
 3. For written, paper or practical work you can **Add a marking guide**: one part on each line with its marks, for example `Neat stitching = 5`. Students see what earns marks before they start, you mark each part, and the total is added up for you. The guide cannot change once marks have been given.
