@@ -1,8 +1,9 @@
 import { SubNav } from "@/components/sub-nav";
 import Link from "next/link";
-import { confirmPaymentAction, rejectPaymentAction } from "@/app/finance-actions";
+import { confirmPaymentAction, confirmPaymentsAction, rejectPaymentAction } from "@/app/finance-actions";
 import { PAYMENT_STATE } from "@/components/fees";
 import { Notices } from "@/components/notice";
+import { StatementMatch } from "@/components/statement-match";
 import { Shown } from "@/components/shown";
 import type { Prisma } from "@/generated/prisma/client";
 import { classLabel } from "@/lib/academics";
@@ -33,6 +34,9 @@ export default async function Payments({ searchParams }: { searchParams: Promise
     prisma.payment.count({ where: { ...here, ...found } }),
     q ? prisma.payment.count({ where: { ...other, ...found } }) : Promise.resolve(0),
   ]);
+  // Everything waiting, to check against a statement, and which of those references were confirmed before.
+  const waiting = !decided && can(me.role, "finance.manage") ? await prisma.payment.findMany({ where: here, orderBy: { createdAt: "asc" }, take: 500, select: { id: true, reference: true, amountCents: true, enrolment: { select: { user: { select: { name: true, studentNumber: true } } } } } }) : [];
+  const used = new Set((waiting.length ? await prisma.payment.findMany({ where: { status: "CONFIRMED", reference: { in: waiting.map((p) => p.reference) } }, select: { reference: true } }) : []).map((p) => p.reference));
   const search = q ? `q=${encodeURIComponent(q)}` : "";
   const manage = can(me.role, "finance.manage");
   return (
@@ -55,6 +59,14 @@ export default async function Payments({ searchParams }: { searchParams: Promise
         <Shown shown={payments.length} total={total} one="payment" many="payments" hint={decided ? "Search to find an older one." : "The next ones appear as you confirm these. You can also search."} />
         {elsewhere > 0 && <p className="notice info">{elsewhere} {elsewhere === 1 ? "payment matches" : "payments match"} under <Link href={decided ? `/finance/payments?${search}` : `/finance/payments?show=decided&${search}`}>{decided ? "To confirm" : "Confirmed and rejected"}</Link>.</p>}
       </div>
+      {waiting.length > 0 && !q && (
+        <details>
+          <summary>Check them against a statement</summary>
+          <form className="card form" action={confirmPaymentsAction} style={{ marginTop: 10 }}>
+            <StatementMatch key={waiting.map((p) => p.id).join()} payments={waiting.map((p) => ({ id: p.id, reference: p.reference, amountCents: p.amountCents, used: used.has(p.reference), amount: formatUsd(p.amountCents), who: `${p.enrolment.user.name}${p.enrolment.user.studentNumber ? ` (${p.enrolment.user.studentNumber})` : ""}` }))} />
+          </form>
+        </details>
+      )}
       {payments.length === 0 && <p className="card">{q ? "No payment here matches your search." : decided ? "No payments have been confirmed or rejected yet." : "No payments are waiting."}</p>}
       {payments.map((p) => (
         <article className="card stack" key={p.id}>
@@ -67,9 +79,9 @@ export default async function Payments({ searchParams }: { searchParams: Promise
           {p.status !== "SUBMITTED" && <p className="small muted">{PAYMENT_STATE[p.status][1]} by {p.decidedBy?.name ?? "a removed account"}{p.decidedAt ? ` on ${formatDateTime(p.decidedAt)}` : ""}{p.receiptNumber ? ` · receipt ${p.receiptNumber}` : ""}{p.rejectReason ? `: "${p.rejectReason}"` : ""}</p>}
           {p.status === "SUBMITTED" && manage && (
             <div className="row" style={{ alignItems: "flex-end" }}>
-              <form action={confirmPaymentAction}><input type="hidden" name="paymentId" value={p.id} /><button className="btn" type="submit">Confirm payment</button></form>
+              <form action={confirmPaymentAction}><input type="hidden" name="paymentId" value={p.id} />{q && <input type="hidden" name="list-q" value={q} />}<button className="btn" type="submit">Confirm payment</button></form>
               <form className="inline-form" action={rejectPaymentAction}>
-                <input type="hidden" name="paymentId" value={p.id} />
+                <input type="hidden" name="paymentId" value={p.id} />{q && <input type="hidden" name="list-q" value={q} />}
                 <label className="skip" htmlFor={`reason-${p.id}`}>Reason for rejecting</label>
                 <input id={`reason-${p.id}`} name="reason" type="text" required minLength={5} maxLength={500} placeholder="Reason for rejecting" />
                 <button className="btn danger" type="submit">Reject</button>

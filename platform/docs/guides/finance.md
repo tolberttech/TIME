@@ -17,6 +17,8 @@ You work from **Finance** in the menu. Approvals and the help desk are under **A
 3. If it is there and the amount matches, choose **Confirm payment**. The student gets a numbered receipt and, if it is their first payment, their class opens.
 4. If it is not there, choose **Reject** and say why. The student is told and can send it again.
 
+**Many payments at once:** under **Payments**, choose **Check them against a statement**. Copy the lines of TIME's own Mobile Money or bank statement into the box, or choose a CSV file. The platform shows which waiting payments are on it, with the statement line beside each. Those with the same reference and amount are ticked; look at each line, then confirm them together. Doubtful ones are not ticked and say why. Take the statement only from the Mobile Money company or the bank, never from a student. It stays on your device and is not saved.
+
 **Never confirm a payment you have not seen in TIME's own records.** A reference can be used only once; the platform refuses a repeat.
 
 ## Balances

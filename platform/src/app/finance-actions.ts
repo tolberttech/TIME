@@ -10,7 +10,7 @@ import { CHARGE_LABEL, creditToClear, formatUsd, METHOD_LABEL, normaliseReferenc
 import { feeStatusOf, refundFigures, refundLockKey, SETTING } from "@/lib/fees-data";
 import { notify } from "@/lib/notify";
 import { can } from "@/lib/permissions";
-import { requireUser } from "@/lib/session";
+import { requireUser, type CurrentUser } from "@/lib/session";
 import type { Prisma } from "@/generated/prisma/client";
 
 const value = (form: FormData, key: string) => { const v = form.get(key); return typeof v === "string" && v.trim() !== "" ? v : undefined; };
@@ -109,35 +109,61 @@ export async function requestArrangementAction(form: FormData) {
 
 // ---- Finance ----
 
-export async function confirmPaymentAction(form: FormData) {
-  const user = await requireFinance("/finance/payments");
-  const id = String(form.get("paymentId") ?? "");
+// The list the finance officer was looking at, so a decision comes back to the same search.
+function paymentsPage(form: FormData) {
+  const q = value(form, "list-q")?.trim().slice(0, 80);
+  return q ? `/finance/payments?q=${encodeURIComponent(q)}` : "/finance/payments";
+}
+
+// Confirms one payment and tells the student. Null when someone has already dealt with it.
+async function confirmOne(user: CurrentUser, id: string): Promise<{ receipt: string; name: string } | null> {
   const payment = await prisma.payment.findUnique({ where: { id }, include: { enrolment: { include: { user: true } } } });
-  if (!payment) back("/finance/payments", "error", "That payment no longer exists.");
+  if (!payment) return null;
   // The status check inside the update means a payment can never be confirmed twice.
   const receipt = await prisma.$transaction(async (tx) => {
     const number = await nextReceipt(tx);
     const done = await tx.payment.updateMany({ where: { id, status: "SUBMITTED" }, data: { status: "CONFIRMED", decidedById: user.id, decidedAt: new Date(), receiptNumber: number } });
     return done.count ? number : null;
   });
-  if (!receipt) back("/finance/payments", "error", "Someone has already dealt with that payment.");
+  if (!receipt) return null;
   await audit({ actor: user, action: "payment.confirmed", summary: `${user.name} confirmed ${payment.enrolment.user.name}'s ${METHOD_LABEL[payment.method]} payment of ${formatUsd(payment.amountCents)} (${payment.reference}). Receipt ${receipt}`, entityType: "payment", entityId: id });
   await notify(payment.enrolment.userId, { title: `Payment confirmed: ${formatUsd(payment.amountCents)}`, body: `Your ${METHOD_LABEL[payment.method]} payment (${payment.reference}) was confirmed. Receipt ${receipt}.`, href: "/fees" });
-  back("/finance/payments", "ok", `Confirmed. Receipt ${receipt} was issued to ${payment.enrolment.user.name}.`);
+  return { receipt, name: payment.enrolment.user.name };
+}
+
+export async function confirmPaymentAction(form: FormData) {
+  const here = paymentsPage(form);
+  const user = await requireFinance(here);
+  const done = await confirmOne(user, String(form.get("paymentId") ?? ""));
+  if (!done) back(here, "error", "Someone has already dealt with that payment.");
+  back(here, "ok", `Confirmed. Receipt ${done.receipt} was issued to ${done.name}.`);
+}
+
+// Confirms the payments the officer found on a statement (components/statement-match.tsx).
+export async function confirmPaymentsAction(form: FormData) {
+  const user = await requireFinance("/finance/payments");
+  const ids = [...new Set(form.getAll("ids").map(String).filter(Boolean))];
+  if (!ids.length) back("/finance/payments", "error", "Tick at least one payment first.");
+  if (ids.length > 100) back("/finance/payments", "error", "Confirm at most 100 payments at a time.");
+  let confirmed = 0;
+  for (const id of ids) if (await confirmOne(user, id)) confirmed += 1;
+  const left = ids.length - confirmed;
+  back("/finance/payments", confirmed ? "ok" : "error", `${confirmed} ${confirmed === 1 ? "payment was" : "payments were"} confirmed, with a receipt for each.${left ? ` ${left} had already been dealt with.` : ""}`);
 }
 
 export async function rejectPaymentAction(form: FormData) {
-  const user = await requireFinance("/finance/payments");
+  const here = paymentsPage(form);
+  const user = await requireFinance(here);
   const id = String(form.get("paymentId") ?? "");
   const reason = z.string().trim().min(5, "Say why the payment is rejected, so the student knows what to fix.").max(500, "Keep the reason under 500 characters.").safeParse(form.get("reason"));
-  if (!reason.success) back("/finance/payments", "error", firstProblem(reason.error));
+  if (!reason.success) back(here, "error", firstProblem(reason.error));
   const payment = await prisma.payment.findUnique({ where: { id }, include: { enrolment: { include: { user: true } } } });
-  if (!payment) back("/finance/payments", "error", "That payment no longer exists.");
+  if (!payment) back(here, "error", "That payment no longer exists.");
   const done = await prisma.payment.updateMany({ where: { id, status: "SUBMITTED" }, data: { status: "REJECTED", decidedById: user.id, decidedAt: new Date(), rejectReason: reason.data } });
-  if (!done.count) back("/finance/payments", "error", "Someone has already dealt with that payment.");
+  if (!done.count) back(here, "error", "Someone has already dealt with that payment.");
   await audit({ actor: user, action: "payment.rejected", summary: `${user.name} rejected ${payment.enrolment.user.name}'s reported payment of ${formatUsd(payment.amountCents)} (${payment.reference}). Reason: ${reason.data}`, entityType: "payment", entityId: id });
   await notify(payment.enrolment.userId, { title: `Payment not confirmed: ${formatUsd(payment.amountCents)}`, body: `Your reported payment (${payment.reference}) was rejected. Reason: ${reason.data}`, href: "/fees" });
-  back("/finance/payments", "ok", "Payment rejected. The student can see the reason.");
+  back(here, "ok", "Payment rejected. The student can see the reason.");
 }
 
 // Finance records a payment it has already seen on the statement. It is confirmed at once.
