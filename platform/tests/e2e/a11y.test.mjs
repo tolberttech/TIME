@@ -41,7 +41,7 @@ test("set-up: a class with two students", async () => {
 
 for (const [size, viewport] of [["phone", PHONE], ["desktop", DESK]]) {
   test(`pages anyone can open, on a ${size}`, async () => {
-    assert.deepEqual(await check(await person(ctx, viewport), ["/sign-in", "/sign-up", "/catalogue", "/catalogue/diploma--quickbooks", "/verify", "/account-deletion", "/no-such-page"]), []);
+    assert.deepEqual(await check(await person(ctx, viewport), ["/sign-in", "/sign-in/help", "/sign-up", "/catalogue", "/catalogue/diploma--quickbooks", "/verify", "/account-deletion", "/no-such-page"]), []);
   });
 
   test(`a student's pages, on a ${size}`, async () => {

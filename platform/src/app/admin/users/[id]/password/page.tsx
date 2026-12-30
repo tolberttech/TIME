@@ -2,6 +2,9 @@ import Link from "next/link";
 import { contactOf } from "@/lib/phone";
 import { notFound } from "next/navigation";
 import { resetPasswordAction } from "@/app/academic-actions";
+import { closePasswordHelpAction } from "@/app/password-actions";
+import { formatDateTime } from "@/lib/format";
+import { temporaryPassword } from "@/lib/temporary-password";
 import { clearTwoStepAction } from "@/app/two-step-actions";
 import { can } from "@/lib/permissions";
 import { Notices } from "@/components/notice";
@@ -24,12 +27,18 @@ export default async function ResetPassword({ params, searchParams }: { params: 
         <p className="muted">For <strong>{target.name}</strong> ({contactOf(target)}). Check who you are speaking to first. The person is signed out everywhere, and this is recorded in the activity log.</p>
         <Notices params={await searchParams} />
       </div>
+      {target.passwordHelpAt && (
+        <div className="card stack">
+          <p><strong>Someone asked for this on {formatDateTime(target.passwordHelpAt)}.</strong> Contact {target.name} yourself on <strong>{contactOf(target)}</strong>. Never give the password to someone who calls or writes from another number.</p>
+          <form action={closePasswordHelpAction}><input type="hidden" name="userId" value={target.id} /><button className="btn ghost sm" type="submit">No new password is needed</button></form>
+        </div>
+      )}
       <form className="card form" action={resetPasswordAction}>
         <input type="hidden" name="userId" value={target.id} />
         <div className="field">
           <label htmlFor="password">New password</label>
-          <input id="password" name="password" type="text" autoComplete="off" required minLength={MIN_PASSWORD} maxLength={128} aria-describedby="password-hint" />
-          <span className="hint" id="password-hint">At least {MIN_PASSWORD} characters. Give it to the person in private.</span>
+          <input id="password" name="password" type="text" autoComplete="off" required minLength={MIN_PASSWORD} maxLength={128} defaultValue={temporaryPassword()} aria-describedby="password-hint" />
+          <span className="hint" id="password-hint">Use this one, or type another of at least {MIN_PASSWORD} characters. Give it to the person in private. They choose their own when they sign in.</span>
         </div>
         <button className="btn" type="submit">Set password</button>
       </form>

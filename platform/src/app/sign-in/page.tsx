@@ -32,7 +32,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<R
           </div>
         </div>
         <PasswordField autoComplete="current-password" required placeholder="Your password" />
-        <p className="auth-forgot small"><a href="https://www.timeliberia.org/contact">Forgot your password? Ask the TIME office</a></p>
+        <p className="auth-forgot small"><Link href="/sign-in/help">Forgot your password?</Link></p>
         <button className="btn lg" type="submit">Sign in</button>
       </form>
       <div className="auth-divider"><span>New to TIME Learning?</span></div>

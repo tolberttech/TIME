@@ -8,6 +8,7 @@ export type Limit = { name: string; most: number; minutes: number };
 // a program that goes through hundreds of accounts, not a class signing in together.
 export const WRONG_FROM_HERE: Limit = { name: "wrong", most: 60, minutes: 15 };
 export const NEW_FROM_HERE: Limit = { name: "new", most: 100, minutes: 60 };
+export const HELP_FROM_HERE: Limit = { name: "help", most: 20, minutes: 60 };
 export const WRONG_FOR_ACCOUNT: Limit = { name: "account", most: 5, minutes: 10 };
 
 const place = (limit: Limit, who: string, now: Date) => {
@@ -30,6 +31,10 @@ export async function takeTry(limit: Limit, who: string | null, now = new Date()
 // Takes a try back: it was right, so it was no guess.
 export async function giveBack(limit: Limit, who: string | null, now = new Date()) {
   if (who) await prisma.tries.updateMany({ where: { key: place(limit, who, now).key, count: { gt: 0 } }, data: { count: { decrement: 1 } } });
+}
+
+export async function clearTries(limit: Limit, who: string, now = new Date()) {
+  await prisma.tries.deleteMany({ where: { key: place(limit, who, now).key } });
 }
 
 export const forgetTries = (now = new Date()) => prisma.tries.deleteMany({ where: { until: { lt: now } } });
