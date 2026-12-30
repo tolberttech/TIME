@@ -103,6 +103,8 @@ The **Students** list on your class page has a **Needs attention** column. A stu
 
 Nobody is flagged in the first week of a class. Contact a flagged student early: a phone call in week two is worth more than a warning in week ten.
 
+Tap a **student's name** to see everything about them in your class on one page: lessons done, work and marks, and attendance. A facilitator sees the same without the marks.
+
 Tap **Write to these students** above the list to message all of them at once. The message has words to start from; change them as you like. Each student gets it privately.
 
 ## Messages, class chat and the assistant

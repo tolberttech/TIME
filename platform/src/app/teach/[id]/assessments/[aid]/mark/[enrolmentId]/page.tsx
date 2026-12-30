@@ -35,7 +35,7 @@ export default async function Mark({ params, searchParams }: { params: Promise<{
       <div className="stack">
         <p className="small"><Link href={`/teach/${id}/assessments/${aid}`}>{a.title}</Link></p>
         <h1>{enrolment.user.name}</h1>
-        <p className="muted">{enrolment.user.studentNumber ?? ""} · {a.title} · out of {a.maxScore}</p>
+        <p className="muted">{enrolment.user.studentNumber ?? ""} · {a.title} · out of {a.maxScore} · <Link href={`/teach/${id}/students/${enrolmentId}`}>Their progress</Link></p>
         <Notices params={await searchParams} />
       </div>
       {a.kind === "WRITTEN" && (

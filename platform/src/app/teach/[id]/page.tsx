@@ -91,7 +91,7 @@ export default async function TeachClass({ params, searchParams }: { params: Pro
               const att = attendancePercent(e.attendance.map((a) => a.status));
               return (
                 <tr key={e.id}>
-                  <td>{e.user.name}</td>
+                  <td><Link href={`/teach/${id}/students/${e.id}`}>{e.user.name}</Link></td>
                   <td className="nowrap">{e.user.studentNumber ?? "—"}</td>
                   <td className="nowrap">{e.user.phone ?? "—"}</td>
                   <td className="nowrap">{p.onlineDone} of {p.onlineTotal}</td>
