@@ -379,6 +379,21 @@ export async function resetPasswordAction(form: FormData) {
 
 // ---- Waiting for a course that is not open yet (students) ----
 
+// The same for several courses at once, from the Apply page: what is ticked is what the student is told about.
+export async function waitForCoursesAction(form: FormData) {
+  const user = await requireActor("classes.apply", "/apply");
+  const ticked = form.getAll("courseId").map(String).slice(0, 200);
+  const courses = (await prisma.course.findMany({ where: { id: { in: ticked }, active: true }, select: { id: true } })).map((c) => c.id);
+  await prisma.$transaction([
+    prisma.courseInterest.deleteMany({ where: { userId: user.id, courseId: { notIn: courses } } }),
+    prisma.courseInterest.createMany({ data: courses.map((courseId) => ({ userId: user.id, courseId })), skipDuplicates: true }),
+  ]);
+  // Applications may have opened while the page was on the screen.
+  await tellWaiting(courses);
+  revalidatePath("/dashboard");
+  back("/apply", "ok", courses.length ? `Saved. You will get a notification when ${courses.length === 1 ? "your course opens" : `your ${courses.length} courses open`} for applications.` : "Saved. You will not be told about any course.");
+}
+
 export async function waitForCourseAction(form: FormData) {
   const courseId = String(form.get("courseId") ?? "");
   const returnTo = `/catalogue/${encodeURIComponent(courseId)}`;

@@ -9,7 +9,7 @@ import { prisma } from "@/lib/db";
 import { notify } from "@/lib/notify";
 import type { CurrentUser } from "@/lib/session";
 
-import { takingApplications, today, TRACKS } from "@/lib/intake-rules";
+import { applyWhen, takingApplications, today, TRACKS } from "@/lib/intake-rules";
 
 export { applyWhen, defaultOpensOn, dueToOpen, takingApplications, today } from "@/lib/intake-rules";
 
@@ -45,6 +45,17 @@ export async function openDueIntakes(): Promise<void> {
   const on = today();
   const due = await prisma.intake.findMany({ where: { status: "PLANNED", opensOn: { lte: on }, startDate: { gt: on } }, select: { id: true } });
   for (const i of due) await openIntake(i.id, null);
+}
+
+// Whether any class can be applied to today and, when none can, what to say about the next intake.
+export async function applicationsNow(): Promise<{ open: boolean; when: string }> {
+  await openDueIntakes();
+  const on = today();
+  const [classes, next] = await Promise.all([
+    prisma.courseClass.findMany({ where: { status: "OPEN", intake: { status: "OPEN" }, course: { active: true } }, distinct: ["intakeId"], select: { intake: true } }),
+    prisma.intake.findFirst({ where: { status: "PLANNED", opensOn: { gt: on } }, orderBy: { opensOn: "asc" } }),
+  ]);
+  return { open: classes.some((c) => takingApplications(c.intake, on)), when: next ? applyWhen(next, on) : "Applications open soon." };
 }
 
 // Tells the students waiting for these courses that a class of theirs is taking applications,
