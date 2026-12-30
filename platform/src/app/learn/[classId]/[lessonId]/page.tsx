@@ -10,6 +10,7 @@ import { LessonNotes } from "@/components/lesson-notes";
 import { LessonQuestions } from "@/components/lesson-questions";
 import { Notices } from "@/components/notice";
 import { Practice } from "@/components/practice";
+import { TextSize } from "@/components/text-size";
 import { LessonVideo } from "@/components/video";
 import { requireEnrolment } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
@@ -46,7 +47,7 @@ export default async function LessonPage({ params, searchParams }: { params: Pro
         <header className="lesson-head">
           <p className="eyebrow">Lesson {position} of {all.length}</p>
           <h1>{lesson.title}</h1>
-          <p className="row"><KindPill kind={lesson.kind} />{lesson.minutes ? <span className="muted small lesson-time"><Icon name="clock" size={15} />{lesson.minutes} min</span> : null}{progress ? <span className="pill ok"><Icon name="check" size={13} />Completed</span> : null}</p>
+          <p className="row"><KindPill kind={lesson.kind} />{lesson.minutes ? <span className="muted small lesson-time"><Icon name="clock" size={15} />{lesson.minutes} min</span> : null}{progress ? <span className="pill ok"><Icon name="check" size={13} />Completed</span> : null}<TextSize /></p>
           <div className="lesson-track" aria-hidden="true"><i style={{ width: `${Math.round((position / Math.max(all.length, 1)) * 100)}%` }} /></div>
         </header>
         <Notices params={await searchParams} />

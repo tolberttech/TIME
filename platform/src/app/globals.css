@@ -1413,3 +1413,9 @@ html.app .chat-screen > .room-replying { margin-inline: 8px; }
 .being-read { background: var(--olive-soft); border-radius: 6px; box-shadow: 0 0 0 6px var(--olive-soft); }
 /* Setting an assessment: only the boxes its kind needs. */
 form:has(#a-kind option[value="QUIZ"]:checked) .not-quiz, form:has(#a-kind option:not([value="QUIZ"]):checked) .only-quiz { display: none; }
+/* Bigger words in lessons, chosen by the reader. */
+.text-size { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--line-2); border-radius: 999px; background: #fff; color: var(--olive-deep); font: inherit; font-size: .86rem; font-weight: 700; cursor: pointer; }
+.text-size big { font-size: 1.35em; }
+html[data-text="1"] .lesson-paper .lesson-body { zoom: 1.2; }
+html[data-text="2"] .lesson-paper .lesson-body { zoom: 1.45; }
+@media print { .text-size { display: none; } }

@@ -290,11 +290,11 @@ export async function saveAttendanceAction(form: FormData) {
   const sessionId = String(form.get("sessionId") ?? "");
   const returnTo = `/teach/${classId}/sessions/${sessionId}`;
   const { user, cls } = await requireStaff(classId, "sessions.manage");
-  const session = await prisma.classSession.findFirst({ where: { id: sessionId, classId } });
+  const session = await prisma.classSession.findFirst({ where: { id: sessionId, classId }, include: { attendance: true } });
   if (!session) back(`/teach/${classId}/sessions`, "error", "That session no longer exists.");
 
   // Only students enrolled in this class can be marked.
-  const enrolments = await prisma.enrolment.findMany({ where: { classId, status: "ACTIVE" }, select: { id: true } });
+  const enrolments = await prisma.enrolment.findMany({ where: { classId, status: "ACTIVE" }, select: { id: true, userId: true } });
   const marks = enrolments.flatMap((e) => {
     const status = z.enum(["PRESENT", "ABSENT", "EXCUSED"]).safeParse(form.get(`status-${e.id}`));
     return status.success ? [{ enrolmentId: e.id, status: status.data }] : [];
@@ -305,6 +305,13 @@ export async function saveAttendanceAction(form: FormData) {
     create: { sessionId, enrolmentId: m.enrolmentId, status: m.status },
     update: { status: m.status },
   })));
+  // Someone newly marked absent from a recent class is told, so they catch up, or say so if the mark is wrong.
+  const before = new Map(session.attendance.map((a) => [a.enrolmentId, a.status]));
+  const missed = new Set(marks.filter((m) => m.status === "ABSENT" && before.get(m.enrolmentId) !== "ABSENT").map((m) => m.enrolmentId));
+  if (missed.size && session.startsAt <= new Date() && session.startsAt > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)) {
+    const reach = new Set(await classMemberIds(classId));
+    await notify(enrolments.filter((e) => missed.has(e.id) && reach.has(e.userId)).map((e) => e.userId), { title: `You missed: ${session.title}`, body: `${cls.course.title}. Open the class to read the lessons and catch up. If you were there, tell your lecturer.`, href: `/learn/${classId}` });
+  }
   const present = marks.filter((m) => m.status === "PRESENT").length;
   await audit({ actor: user, action: "attendance.recorded", summary: `${user.name} recorded attendance for "${session.title}" (${classLabel(cls)}): ${present} of ${marks.length} present`, entityType: "session", entityId: sessionId });
   back(returnTo, "ok", `Attendance saved: ${present} of ${marks.length} present.`);

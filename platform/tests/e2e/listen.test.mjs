@@ -76,3 +76,22 @@ test("inside the app the phone's voice reads; an older app shows no button, and 
   assert.equal(await old.locator(".listen").count(), 0);
   await old.context().close();
 });
+
+test("the words of a lesson can be made bigger, and stay so on the next visit", async () => {
+  const ama = await as(ctx, PEOPLE.ama);
+  await ama.goto(lesson);
+  const height = () => ama.locator(".lesson-body p").first().evaluate((e) => e.getBoundingClientRect().height);
+  const small = await height();
+  await ama.click('button:has-text("Bigger words")');
+  await ama.click('button:has-text("Even bigger")');
+  assert.ok((await height()) > small * 1.3);
+  await ama.reload();
+  await ama.locator('button:has-text("Normal words")').waitFor();
+  assert.ok((await height()) > small * 1.3);
+  assert.ok(await ama.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing runs off the side");
+  await shot(ama, "bigger-words");
+  await ama.click('button:has-text("Normal words")');
+  assert.equal(await height(), small);
+  assert.deepEqual(ama.problems, []);
+  await ama.context().close();
+});
