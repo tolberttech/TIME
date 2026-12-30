@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { WAVE_BARS } from "@/lib/chat-media";
+import { isOver } from "@/lib/due";
 import { prisma } from "@/lib/db";
 import { libraryRoom, mayAddLessonFiles, workRoom } from "@/lib/lesson-files";
 import { feeStatusOf } from "@/lib/fees-data";
@@ -23,9 +24,9 @@ const DAY = 86_400_000;
 
 // Whether this student may hand in work for this assessment now.
 async function mayHandIn(userId: string, assessmentId: string) {
-  const a = await prisma.assessment.findFirst({ where: { id: assessmentId, kind: "WRITTEN", status: "OPEN", OR: [{ dueAt: null }, { dueAt: { gt: new Date() } }] }, select: { classId: true } });
+  const a = await prisma.assessment.findFirst({ where: { id: assessmentId, kind: "WRITTEN", status: "OPEN" }, select: { classId: true, dueAt: true, extraTime: { where: { enrolment: { userId } }, select: { until: true } } } });
   const enrolment = a && (await prisma.enrolment.findUnique({ where: { userId_classId: { userId, classId: a.classId } }, select: { id: true, status: true } }));
-  return enrolment?.status === "ACTIVE" && (await feeStatusOf(enrolment.id)).hasAccess;
+  return enrolment?.status === "ACTIVE" && !isOver(a!.dueAt, a!.extraTime) && (await feeStatusOf(enrolment.id)).hasAccess;
 }
 
 // Announces a file for a lesson, or for work a student hands in. Its parts follow, one request each.

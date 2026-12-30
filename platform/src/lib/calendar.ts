@@ -1,4 +1,5 @@
 // Everything with a date in a person's classes, as a student or on the staff: sessions and work due.
+import { dueFor } from "@/lib/due";
 import { prisma } from "@/lib/db";
 import { feeStatuses } from "@/lib/fees-data";
 
@@ -20,13 +21,14 @@ export async function calendarFor(user: { id: string; role: string }, now = new 
   const classId = { in: [...studies.keys(), ...teaches] };
   if (!classId.in.length) return [];
   const until = new Date(now.getTime() + AHEAD_DAYS * DAY);
+  const mine = { enrolmentId: { in: [...studies.values()] } };
   const [sessions, work] = await Promise.all([
     // A session stays for two hours after it starts.
     prisma.classSession.findMany({ where: { classId, startsAt: { gte: new Date(now.getTime() - 2 * HOUR), lt: until } }, orderBy: { startsAt: "asc" }, take: 200, include: { class: { select: { course: { select: { title: true } } } } } }),
-    prisma.assessment.findMany({ where: { classId, status: "OPEN", dueAt: { gte: now, lt: until } }, orderBy: { dueAt: "asc" }, take: 200, include: { class: { select: { course: { select: { title: true } } } }, submissions: { where: { enrolmentId: { in: [...studies.values()] }, submittedAt: { not: null } }, select: { enrolmentId: true } } } }),
+    prisma.assessment.findMany({ where: { classId, status: "OPEN", OR: [{ dueAt: { gte: now, lt: until } }, { dueAt: { lt: now }, extraTime: { some: { ...mine, until: { gte: now, lt: until } } } }] }, orderBy: { dueAt: "asc" }, take: 200, include: { extraTime: { where: mine }, class: { select: { course: { select: { title: true } } } }, submissions: { where: { enrolmentId: { in: [...studies.values()] }, submittedAt: { not: null } }, select: { enrolmentId: true } } } }),
   ]);
   return [
     ...sessions.map((s): CalendarItem => ({ id: s.id, at: s.startsAt, kind: "session", title: s.title, course: s.class.course.title, note: s.kind === "PRACTICAL" ? "Practical session" : "Live class", href: teaches.has(s.classId) ? `/teach/${s.classId}/sessions` : `/learn/${s.classId}` })),
-    ...work.map((a): CalendarItem => ({ id: a.id, at: a.dueAt!, kind: "work", title: a.title, course: a.class.course.title, note: teaches.has(a.classId) ? "Students hand in" : a.submissions.length ? "Handed in" : "Hand in", href: teaches.has(a.classId) ? `/teach/${a.classId}/assessments/${a.id}` : `/learn/${a.classId}/assess/${a.id}` })),
+    ...work.map((a): CalendarItem => ({ id: a.id, at: dueFor(a.dueAt, a.extraTime)!, kind: "work", title: a.title, course: a.class.course.title, note: teaches.has(a.classId) ? "Students hand in" : a.submissions.length ? "Handed in" : "Hand in", href: teaches.has(a.classId) ? `/teach/${a.classId}/assessments/${a.id}` : `/learn/${a.classId}/assess/${a.id}` })),
   ].sort((a, b) => a.at.getTime() - b.at.getTime());
 }

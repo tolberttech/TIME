@@ -369,6 +369,7 @@ model Enrolment {
   notes            LessonNote[]
   attendance       Attendance[]
   submissions      Submission[]
+  extraTime        ExtraTime[]
   result           Result?
   charges          Charge[]
   payments         Payment[]
@@ -661,9 +662,27 @@ model Assessment {
   createdAt        DateTime           @default(now())
   questions        Question[]
   submissions      Submission[]
+  extraTime        ExtraTime[]
 
   @@index([classId])
   @@map("assessment")
+}
+
+// More time for one student to hand in one piece of work. It counts only while it is later than the class's due date.
+model ExtraTime {
+  assessmentId String
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  enrolmentId  String
+  enrolment    Enrolment  @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+  until        DateTime
+  // When the student was reminded that this date is near
+  remindedAt   DateTime?
+  createdAt    DateTime   @default(now())
+
+  @@id([assessmentId, enrolmentId])
+  @@index([enrolmentId])
+  @@index([until])
+  @@map("extra_time")
 }
 
 enum QuestionType {
