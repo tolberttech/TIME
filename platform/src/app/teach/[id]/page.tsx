@@ -27,7 +27,7 @@ export default async function TeachClass({ params, searchParams }: { params: Pro
     prisma.lesson.findMany({ where: { status: "PUBLISHED", module: { courseId: cls.courseId } }, orderBy: [{ module: { sort: "asc" } }, { sort: "asc" }] }),
     prisma.announcement.findMany({ where: { classId: id }, orderBy: { createdAt: "desc" }, take: 10, include: { author: true } }),
     // Work students hand in themselves whose due date has passed (not paper exams the lecturer enters).
-    prisma.assessment.findMany({ where: { classId: id, status: { not: "DRAFT" }, kind: { not: "OFFLINE" }, dueAt: { lt: new Date() } }, select: { submissions: { where: { OR: [{ submittedAt: { not: null } }, { score: { not: null } }] }, select: { enrolmentId: true } } } }),
+    prisma.assessment.findMany({ where: { classId: id, status: { not: "DRAFT" }, kind: { not: "OFFLINE" }, dueAt: { lt: new Date() } }, select: { extraTime: { where: { until: { gt: new Date() } }, select: { enrolmentId: true } }, submissions: { where: { OR: [{ submittedAt: { not: null } }, { score: { not: null } }] }, select: { enrolmentId: true } } } }),
   ]);
   // Lessons published at least a week ago are the ones a student should have done by now.
   const cutoff = new Date(Date.now() - LESSON_GRACE_DAYS * 24 * 60 * 60 * 1000);
@@ -36,7 +36,7 @@ export default async function TeachClass({ params, searchParams }: { params: Pro
     attendance: e.attendance.map((a) => a.status),
     lessonsExpected: expected.size,
     lessonsDone: e.progress.filter((x) => expected.has(x.lessonId)).length,
-    missedWork: overdue.filter((a) => !a.submissions.some((s) => s.enrolmentId === e.id)).length,
+    missedWork: overdue.filter((a) => ![...a.submissions, ...a.extraTime].some((s) => s.enrolmentId === e.id)).length,
   })]));
   const behind = enrolments.filter((e) => reasons.get(e.id)!.length > 0);
   const flagged = behind.length;

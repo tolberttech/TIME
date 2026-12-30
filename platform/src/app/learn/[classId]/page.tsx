@@ -9,6 +9,7 @@ import { SaveForOffline } from "@/components/offline";
 import { MODE_LABEL, TRACK_LABEL } from "@/lib/academics";
 import { requireEnrolment } from "@/lib/class-access";
 import { chatUnread } from "@/lib/class-chat";
+import { dueFor } from "@/lib/due";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { canEvaluate } from "@/lib/evaluation";
@@ -29,7 +30,7 @@ export default async function LearnClass({ params, searchParams }: { params: Pro
     prisma.classSession.findMany({ where: { classId, startsAt: { gte: new Date(Date.now() - 2 * 60 * 60 * 1000) } }, orderBy: { startsAt: "asc" }, take: 5 }),
     prisma.attendance.findMany({ where: { enrolmentId: enrolment.id } }),
     prisma.announcement.findMany({ where: { classId }, orderBy: { createdAt: "desc" }, take: 100, include: { author: true } }),
-    prisma.assessment.findMany({ where: { classId, status: { not: "DRAFT" } }, orderBy: { createdAt: "asc" }, include: { submissions: { where: { enrolmentId: enrolment.id } } } }),
+    prisma.assessment.findMany({ where: { classId, status: { not: "DRAFT" } }, orderBy: { createdAt: "asc" }, include: { submissions: { where: { enrolmentId: enrolment.id } }, extraTime: { where: { enrolmentId: enrolment.id } } } }),
     // A result is shown to the student only once it is published.
     prisma.result.findFirst({ where: { enrolmentId: enrolment.id, status: "PUBLISHED" } }),
     prisma.approvalRequest.findFirst({ where: { type: "GRADE_APPEAL", status: "PENDING", payload: { path: ["enrolmentId"], equals: enrolment.id } } }),
@@ -146,7 +147,7 @@ export default async function LearnClass({ params, searchParams }: { params: Pro
               const state = s?.score !== null && s?.score !== undefined ? `${s.score} of ${a.maxScore}` : s?.submittedAt ? "Handed in" : a.status === "CLOSED" ? "Closed" : s ? "Started" : "To do";
               return (
                 <li key={a.id}>
-                  <span><Link href={`/learn/${classId}/assess/${a.id}`}>{a.title}</Link><br /><span className="muted small">{CATEGORY_LABEL[a.category]}{a.dueAt ? ` · due ${formatDateTime(a.dueAt)}` : ""}</span></span>
+                  <span><Link href={`/learn/${classId}/assess/${a.id}`}>{a.title}</Link><br /><span className="muted small">{CATEGORY_LABEL[a.category]}{a.dueAt ? ` · due ${formatDateTime(dueFor(a.dueAt, a.extraTime)!)}` : ""}</span></span>
                   <span className={state === "To do" ? "pill wait" : "pill plain"}>{state}</span>
                 </li>
               );

@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { changeDueAction, addQuestionAction, copyAssessmentAction, deleteQuestionAction, resetAttemptAction, saveGuideAction, showAnswersAction, setAssessmentStatusAction } from "@/app/assessment-actions";
+import { changeDueAction, addQuestionAction, copyAssessmentAction, deleteQuestionAction, giveTimeAction, remindClassAction, resetAttemptAction, saveGuideAction, showAnswersAction, setAssessmentStatusAction } from "@/app/assessment-actions";
 import { GuideTable } from "@/components/marking-guide";
 import { Notices } from "@/components/notice";
 import { QuestionAnswers, QuestionFields } from "@/components/question-fields";
 import { classLabel } from "@/lib/academics";
 import { requireClassStaff } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
+import { dueFor, isOver } from "@/lib/due";
 import { formatDateTime } from "@/lib/format";
 import { CATEGORY_LABEL, isCorrect } from "@/lib/grading";
 import { asGuide, guideText } from "@/lib/marking-guide";
@@ -18,7 +19,7 @@ const STATUS = { DRAFT: ["plain", "Draft"], OPEN: ["ok", "Open"], CLOSED: ["bad"
 export default async function AssessmentPage({ params, searchParams }: { params: Promise<{ id: string; aid: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id, aid } = await params;
   const { user, access } = await requireClassStaff(id, "assessments.manage");
-  const a = await prisma.assessment.findFirst({ where: { id: aid, classId: id }, include: { questions: { orderBy: { sort: "asc" } }, submissions: true } });
+  const a = await prisma.assessment.findFirst({ where: { id: aid, classId: id }, include: { questions: { orderBy: { sort: "asc" } }, submissions: true, extraTime: true } });
   if (!a) notFound();
   const enrolments = await prisma.enrolment.findMany({ where: { classId: id, status: "ACTIVE" }, include: { user: true }, orderBy: { user: { name: "asc" } } });
   // Where a copy can go: the classes this person teaches, or any class for an administrator.
@@ -29,6 +30,11 @@ export default async function AssessmentPage({ params, searchParams }: { params:
   const handedIn = a.submissions.filter((s) => s.submittedAt);
   const unfinished = a.submissions.length - handedIn.length;
   const rightCount = (q: (typeof a.questions)[number]) => handedIn.filter((s) => isCorrect(q, ((s.answers ?? {}) as Record<string, unknown>)[q.id])).length;
+  // Students who can still hand it in and have not; with more time where it was given.
+  const extra = (enrolmentId: string) => a.extraTime.filter((x) => x.enrolmentId === enrolmentId);
+  const asked = a.status === "OPEN" && a.kind !== "OFFLINE";
+  const waiting = asked ? enrolments.filter((e) => { const s = subs.get(e.id); return !s?.submittedAt && (s?.score ?? null) === null; }) : [];
+  const canStill = waiting.filter((e) => !isOver(a.dueAt, extra(e.id))).length;
   const hidden = <><input type="hidden" name="classId" value={id} /><input type="hidden" name="assessmentId" value={aid} /></>;
   return (
     <div className="stack lg">
@@ -105,6 +111,12 @@ export default async function AssessmentPage({ params, searchParams }: { params:
       <section className="stack" aria-labelledby="work-h">
         <h2 id="work-h">Students' work</h2>
         {a.kind === "OFFLINE" && !guide && enrolments.some((e) => (subs.get(e.id)?.score ?? null) === null) && <p><Link className="btn sm" href={`/teach/${id}/assessments/${aid}/marks`}>Enter marks for the whole class</Link></p>}
+        {asked && enrolments.length > 0 && (
+          <div className="row between">
+            <p>{waiting.length === 0 ? "Everyone has handed it in." : `${enrolments.length - waiting.length} of ${enrolments.length} handed in.`}</p>
+            {canStill > 0 && <form action={remindClassAction}>{hidden}<button className="btn ghost sm" type="submit">Remind {canStill === 1 ? "the 1 student" : `the ${canStill} students`} who can still hand in</button></form>}
+          </div>
+        )}
         <div tabIndex={0} className="table-wrap"><table>
           <thead><tr><th>Student</th><th>Handed in</th><th>Mark</th><th></th></tr></thead>
           <tbody>
@@ -113,11 +125,22 @@ export default async function AssessmentPage({ params, searchParams }: { params:
               return (
                 <tr key={e.id}>
                   <td>{e.user.name}<br /><span className="muted small">{e.user.studentNumber ?? ""}</span></td>
-                  <td className="nowrap">{s?.submittedAt ? formatDateTime(s.submittedAt) : s ? "Started, not handed in" : "—"}</td>
+                  <td className="nowrap">{s?.submittedAt ? formatDateTime(s.submittedAt) : s ? "Started, not handed in" : "—"}{!s?.submittedAt && a.dueAt && dueFor(a.dueAt, extra(e.id))! > a.dueAt && <><br /><span className="small muted">Has until {formatDateTime(dueFor(a.dueAt, extra(e.id))!)}</span></>}</td>
                   <td className="nowrap">{s?.score !== null && s?.score !== undefined ? `${s.score} of ${a.maxScore}` : s?.submittedAt ? <span className="pill wait">To mark</span> : "—"}</td>
                   <td>
                     <div className="row">
                       {a.kind !== "QUIZ" && (a.kind === "OFFLINE" || s?.submittedAt) && <Link className="btn ghost sm" href={`/teach/${id}/assessments/${aid}/mark/${e.id}`}>{s?.score !== null && s?.score !== undefined ? "Change mark" : "Mark"}</Link>}
+                      {asked && a.dueAt && waiting.includes(e) && (
+                        <details>
+                          <summary className="small">Give more time</summary>
+                          <form className="inline-form" action={giveTimeAction} style={{ marginTop: 6 }}>
+                            {hidden}<input type="hidden" name="enrolmentId" value={e.id} />
+                            <label htmlFor={`until-${e.id}`}>Until (Liberia time)</label>
+                            <input id={`until-${e.id}`} name="until" type="datetime-local" required defaultValue={extra(e.id)[0]?.until.toISOString().slice(0, 16)} />
+                            <button className="btn ghost sm" type="submit">Save</button>
+                          </form>
+                        </details>
+                      )}
                       {s && a.kind !== "OFFLINE" && !a.answersShownAt && (
                         <details>
                           <summary className="small">Let them take it again</summary>

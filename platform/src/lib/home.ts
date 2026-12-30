@@ -2,6 +2,7 @@
 // for a lecturer or facilitator, the work waiting in the classes they are assigned to.
 import { classLabel } from "@/lib/academics";
 import { prisma } from "@/lib/db";
+import { dueFor } from "@/lib/due";
 import { feeStatuses } from "@/lib/fees-data";
 import { summarise } from "@/lib/progress";
 
@@ -24,7 +25,7 @@ export async function studentAgenda(userId: string) {
   const [modules, sessions, assessments] = await Promise.all([
     prisma.module.findMany({ where: { courseId: { in: open.map((e) => e.class.courseId) } }, orderBy: { sort: "asc" }, include: { lessons: { where: { status: "PUBLISHED" }, orderBy: { sort: "asc" }, select: { id: true, title: true, kind: true, minutes: true } } } }),
     prisma.classSession.findMany({ where: { classId: { in: classIds }, startsAt: { gte: recently(), lte: soon() } }, orderBy: { startsAt: "asc" } }),
-    prisma.assessment.findMany({ where: { classId: { in: classIds }, status: "OPEN" }, orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }], include: { submissions: { where: { enrolmentId: { in: open.map((e) => e.id) } }, select: { enrolmentId: true, submittedAt: true } } } }),
+    prisma.assessment.findMany({ where: { classId: { in: classIds }, status: "OPEN" }, orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }], include: { extraTime: { where: { enrolmentId: { in: open.map((e) => e.id) } } }, submissions: { where: { enrolmentId: { in: open.map((e) => e.id) } }, select: { enrolmentId: true, submittedAt: true } } } }),
   ]);
   return enrolments.map((e) => {
     const hasAccess = Boolean(fees.get(e.id)?.hasAccess);
@@ -40,7 +41,7 @@ export async function studentAgenda(userId: string) {
       nextLesson: hasAccess ? lessons.find((l) => l.kind === "ONLINE" && !done.has(l.id)) ?? null : null,
       sessions: sessions.filter((s) => s.classId === e.classId).slice(0, 3),
       // Work still to hand in: open, and not yet handed in by this student.
-      toDo: assessments.filter((a) => a.classId === e.classId && !a.submissions.some((s) => s.enrolmentId === e.id && s.submittedAt)).slice(0, 4),
+      toDo: assessments.filter((a) => a.classId === e.classId && !a.submissions.some((s) => s.enrolmentId === e.id && s.submittedAt)).map(({ extraTime, ...a }) => ({ ...a, dueAt: dueFor(a.dueAt, extraTime.filter((x) => x.enrolmentId === e.id)) })).slice(0, 4),
     };
   });
 }

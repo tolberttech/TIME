@@ -9,6 +9,7 @@ import { Notices } from "@/components/notice";
 import { QuizReview } from "@/components/quiz-review";
 import { TimeLeft } from "@/components/time-left";
 import { requireEnrolment } from "@/lib/class-access";
+import { dueFor } from "@/lib/due";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { CATEGORY_LABEL, quizDeadline } from "@/lib/grading";
@@ -23,12 +24,13 @@ export default async function TakeAssessment({ params, searchParams }: { params:
   // Drafts are invisible to students. The correct answers are not selected here.
   const a = await prisma.assessment.findFirst({
     where: { id: aid, classId, status: { not: "DRAFT" } },
-    include: { questions: { orderBy: { sort: "asc" }, select: { id: true, type: true, text: true, options: true, points: true } } },
+    include: { questions: { orderBy: { sort: "asc" }, select: { id: true, type: true, text: true, options: true, points: true } }, extraTime: { where: { enrolmentId: enrolment.id } } },
   });
   if (!a) notFound();
   const sub = await prisma.submission.findUnique({ where: { assessmentId_enrolmentId: { assessmentId: aid, enrolmentId: enrolment.id } }, include: withFiles });
   const guide = asGuide(a.guide);
-  const open = a.status === "OPEN" && (!a.dueAt || a.dueAt > new Date()) && enrolment.status === "ACTIVE";
+  const due = dueFor(a.dueAt, a.extraTime), moreTime = due !== null && due > a.dueAt!;
+  const open = a.status === "OPEN" && (!due || due > new Date()) && enrolment.status === "ACTIVE";
   const marked = sub?.score !== null && sub?.score !== undefined;
   const deadline = sub && !sub.submittedAt ? quizDeadline(sub.startedAt, a.timeLimitMinutes) : null;
   // The one place where the right answers reach a student: the quiz is closed, the lecturer has shown them, and this student handed it in.
@@ -39,8 +41,9 @@ export default async function TakeAssessment({ params, searchParams }: { params:
       <div className="stack">
         <p className="small"><Link href={`/learn/${classId}`}>{cls.course.title}</Link></p>
         <h1>{a.title}</h1>
-        <p className="muted">{CATEGORY_LABEL[a.category]} · out of {a.maxScore}{a.dueAt ? ` · due ${formatDateTime(a.dueAt)} (Liberia time)` : ""}{a.timeLimitMinutes ? ` · ${a.timeLimitMinutes} minute time limit` : ""}</p>
+        <p className="muted">{CATEGORY_LABEL[a.category]} · out of {a.maxScore}{due ? ` · due ${formatDateTime(due)} (Liberia time)` : ""}{a.timeLimitMinutes ? ` · ${a.timeLimitMinutes} minute time limit` : ""}</p>
         <Notices params={await searchParams} />
+        {moreTime && open && !sub?.submittedAt && <p className="notice info">Your lecturer gave you more time for this.</p>}
         <p style={{ whiteSpace: "pre-line" }}>{a.instructions}</p>
       </div>
 

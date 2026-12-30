@@ -6,6 +6,7 @@ import { back, firstProblem } from "@/lib/action-helpers";
 import { classLabel } from "@/lib/academics";
 import { audit } from "@/lib/audit";
 import { classAccess } from "@/lib/class-access";
+import { dueFor, isOver } from "@/lib/due";
 import { formatDateTime } from "@/lib/format";
 import { prisma } from "@/lib/db";
 import { accessProblem, feeStatusOf } from "@/lib/fees-data";
@@ -135,6 +136,64 @@ export async function changeDueAction(form: FormData) {
 }
 
 const questionPoints = z.coerce.number({ error: "Marks must be a whole number." }).int("Marks must be a whole number.").min(1, "A question is worth at least 1 mark.").max(100, "That is too many marks for one question.");
+
+// The work a lecturer may still ask for: open, and handed in by the students themselves.
+async function openWork(classId: string, id: string) {
+  const a = await prisma.assessment.findFirst({ where: { id, classId } });
+  if (!a) back(`/teach/${classId}/assessments`, "error", "That assessment no longer exists.");
+  if (a.kind === "OFFLINE") back(`/teach/${classId}/assessments/${id}`, "error", "Students do not hand this in here.");
+  if (a.status !== "OPEN") back(`/teach/${classId}/assessments/${id}`, "error", "Open it first. The due date still stops everyone who was not given more time.");
+  return a;
+}
+
+// More time for one student, for example after an illness. The class's due date stays.
+export async function giveTimeAction(form: FormData) {
+  const classId = String(form.get("classId") ?? "");
+  const assessmentId = String(form.get("assessmentId") ?? "");
+  const enrolmentId = String(form.get("enrolmentId") ?? "");
+  const returnTo = `/teach/${classId}/assessments/${assessmentId}`;
+  const { user, cls } = await requireMarker(classId);
+  const a = await openWork(classId, assessmentId);
+  const enrolment = await prisma.enrolment.findFirst({ where: { id: enrolmentId, classId, status: "ACTIVE" }, include: { user: true, submissions: { where: { assessmentId } } } });
+  if (!enrolment) back(returnTo, "error", "That student is not in this class.");
+  if (enrolment.submissions.some((s) => s.submittedAt || s.score !== null)) back(returnTo, "error", `${enrolment.user.name} has already handed this in.`);
+  if (!a.dueAt) back(returnTo, "error", "This has no due date, so nobody needs more time.");
+  const until = assessmentSchema.shape.dueAt.safeParse(value(form, "until"));
+  if (!until.success || !until.data) back(returnTo, "error", "Choose the date and time the student has until.");
+  if (until.data <= new Date()) back(returnTo, "error", "Choose a time that is still to come.");
+  if (until.data <= a.dueAt) back(returnTo, "error", `Choose a time after the class's due date, ${formatDateTime(a.dueAt)}.`);
+  await prisma.extraTime.upsert({
+    where: { assessmentId_enrolmentId: { assessmentId, enrolmentId } },
+    create: { assessmentId, enrolmentId, until: until.data }, update: { until: until.data, remindedAt: null },
+  });
+  const when = `${formatDateTime(until.data)} (Liberia time)`;
+  await audit({ actor: user, action: "assessment.extra_time", summary: `${user.name} gave ${enrolment.user.name} until ${when} to hand in "${a.title}" (${classLabel(cls)})`, entityType: "assessment", entityId: assessmentId });
+  await notify(enrolment.userId, { title: `More time: ${a.title}`, body: `${cls.course.title}. You can hand it in until ${when}.`, href: `/learn/${classId}/assess/${assessmentId}` });
+  back(returnTo, "ok", `${enrolment.user.name} has until ${when}, and has been told.`);
+}
+
+// Reminds the students who can still hand it in and have not. Once a day at most, so it stays worth reading.
+export async function remindClassAction(form: FormData) {
+  const classId = String(form.get("classId") ?? "");
+  const assessmentId = String(form.get("assessmentId") ?? "");
+  const returnTo = `/teach/${classId}/assessments/${assessmentId}`;
+  const { user, cls } = await requireMarker(classId);
+  const a = await openWork(classId, assessmentId);
+  const sent = await prisma.auditLog.count({ where: { action: "assessment.reminded", entityId: assessmentId, createdAt: { gte: new Date(Date.now() - 20 * 60 * 60 * 1000) } } });
+  if (sent) back(returnTo, "error", "They were reminded less than a day ago. You can remind them again tomorrow.");
+  const [reach, enrolments] = await Promise.all([
+    classMemberIds(classId),
+    prisma.enrolment.findMany({ where: { classId, status: "ACTIVE", submissions: { none: { assessmentId, OR: [{ submittedAt: { not: null } }, { score: { not: null } }] } } }, select: { userId: true, extraTime: { where: { assessmentId } } } }),
+  ]);
+  const waiting = enrolments.filter((e) => reach.includes(e.userId) && !isOver(a.dueAt, e.extraTime));
+  if (!waiting.length) back(returnTo, "error", "There is nobody to remind: everyone who still can has handed it in.");
+  await audit({ actor: user, action: "assessment.reminded", summary: `${user.name} reminded ${waiting.length} ${waiting.length === 1 ? "student" : "students"} to hand in "${a.title}" (${classLabel(cls)})`, entityType: "assessment", entityId: assessmentId });
+  for (const e of waiting) {
+    const due = dueFor(a.dueAt, e.extraTime);
+    await notify(e.userId, { title: `Please hand in: ${a.title}`, body: `${cls.course.title}. ${user.name} is waiting for your work.${due ? ` You have until ${formatDateTime(due)} (Liberia time).` : ""}`, href: `/learn/${classId}/assess/${assessmentId}` });
+  }
+  back(returnTo, "ok", `${waiting.length} ${waiting.length === 1 ? "student has" : "students have"} been reminded.`);
+}
 
 export async function addQuestionAction(form: FormData) {
   const classId = String(form.get("classId") ?? "");
@@ -391,11 +450,11 @@ async function requireStudent(classId: string) {
   return { user, enrolment };
 }
 
-async function openAssessment(classId: string, assessmentId: string, kind: "WRITTEN" | "QUIZ", returnTo: string) {
-  const a = await prisma.assessment.findFirst({ where: { id: assessmentId, classId, kind }, include: { questions: true } });
+async function openAssessment(classId: string, enrolmentId: string, assessmentId: string, kind: "WRITTEN" | "QUIZ", returnTo: string) {
+  const a = await prisma.assessment.findFirst({ where: { id: assessmentId, classId, kind }, include: { questions: true, extraTime: { where: { enrolmentId } } } });
   if (!a || a.status === "DRAFT") back(`/learn/${classId}`, "error", "That assessment is not available.");
   if (a.status === "CLOSED") back(returnTo, "error", "This assessment is closed.");
-  if (a.dueAt && a.dueAt < new Date()) back(returnTo, "error", "The due date for this assessment has passed.");
+  if (isOver(a.dueAt, a.extraTime)) back(returnTo, "error", "The due date for this assessment has passed.");
   return a;
 }
 
@@ -409,7 +468,7 @@ export async function submitWrittenAction(form: FormData) {
   const assessmentId = String(form.get("assessmentId") ?? "");
   const returnTo = `/learn/${classId}/assess/${assessmentId}`;
   const { user, enrolment } = await requireStudent(classId);
-  const a = await openAssessment(classId, assessmentId, "WRITTEN", returnTo);
+  const a = await openAssessment(classId, enrolment.id, assessmentId, "WRITTEN", returnTo);
   const parsed = writtenSchema.safeParse({ text: form.get("text"), link: value(form, "link") });
   if (!parsed.success) back(returnTo, "error", firstProblem(parsed.error));
   const files = fileIds(value(form, "files")).slice(0, FILES_PER_WORK);
@@ -440,7 +499,7 @@ export async function startQuizAction(form: FormData) {
   const assessmentId = String(form.get("assessmentId") ?? "");
   const returnTo = `/learn/${classId}/assess/${assessmentId}`;
   const { user, enrolment } = await requireStudent(classId);
-  const a = await openAssessment(classId, assessmentId, "QUIZ", returnTo);
+  const a = await openAssessment(classId, enrolment.id, assessmentId, "QUIZ", returnTo);
   const existing = await prisma.submission.findUnique({ where: { assessmentId_enrolmentId: { assessmentId, enrolmentId: enrolment.id } } });
   if (!existing) {
     // The clock starts on the server, so it cannot be changed from the phone.
