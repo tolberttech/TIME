@@ -11,7 +11,7 @@ import { fileIds, FILES_PER_LESSON } from "@/lib/lesson-media";
 import { prisma } from "@/lib/db";
 import { livekitKeys } from "@/lib/livekit";
 import { youtubeId } from "@/lib/video";
-import { MOST_WEEKS, weekly } from "@/lib/weekly";
+import { MOST_WEEKS, sameWeekly, weekly } from "@/lib/weekly";
 import { formatDateTime } from "@/lib/format";
 import { classMemberIds, notify } from "@/lib/notify";
 import { classCan, type ClassTask } from "@/lib/permissions";
@@ -250,7 +250,44 @@ export async function createSessionAction(form: FormData) {
   back(returnTo, "ok", d.weeks > 1 ? `${d.weeks} weekly sessions added. Your students have been told.` : "Session added. Your students have been told.");
 }
 
-// A session that will not happen, or was added with the wrong time. Once attendance is taken it stays.
+// Another time, title or link for a session that has not started. The later sessions of the same weekly class can
+// move with it, so that a new time for the rest of the term is one change and one message.
+export async function changeSessionAction(form: FormData) {
+  const classId = String(form.get("classId") ?? ""), id = String(form.get("sessionId") ?? "");
+  const list = `/teach/${classId}/sessions`, returnTo = `${list}/${id}/change`;
+  const { user, cls } = await requireStaff(classId, "sessions.manage");
+  const open = { startsAt: { gt: new Date() }, attendance: { none: {} } };
+  const session = await prisma.classSession.findFirst({ where: { id, classId, ...open } });
+  if (!session) back(list, "error", "Only a session that has not started, with no attendance taken, can be changed.");
+  const parsed = sessionSchema.safeParse({ title: value(form, "title"), kind: session.kind, startsAt: value(form, "startsAt"), meetingUrl: value(form, "meetingUrl") });
+  if (!parsed.success) back(returnTo, "error", firstProblem(parsed.error));
+  const { title, startsAt } = parsed.data, meetingUrl = parsed.data.meetingUrl ?? null;
+  if (startsAt <= new Date()) back(returnTo, "error", "Choose a time that has not passed.");
+  if (session.kind === "ONLINE" && !meetingUrl && !livekitKeys()) back(returnTo, "error", "An online session needs its meeting link.");
+  const shift = startsAt.getTime() - session.startsAt.getTime();
+  const later = form.get("later") === "yes" ? sameWeekly(session, await prisma.classSession.findMany({ where: { classId, kind: session.kind, ...open } })) : [];
+  const newLink = meetingUrl !== session.meetingUrl, others = later.filter((s) => shift !== 0 || s.meetingUrl !== meetingUrl);
+  if (!shift && !newLink && title === session.title && !others.length) back(list, "ok", "Nothing changed.");
+  // The old time is part of each change, so two people changing it at once cannot move it twice.
+  const [moved, ...rest] = await prisma.$transaction([
+    prisma.classSession.updateMany({ where: { id, ...open, startsAt: { equals: session.startsAt, gt: new Date() } }, data: { title, startsAt, meetingUrl } }),
+    ...others.map((s) => prisma.classSession.updateMany({ where: { id: s.id, attendance: { none: {} }, startsAt: s.startsAt }, data: { startsAt: new Date(s.startsAt.getTime() + shift), meetingUrl } })),
+  ]);
+  if (!moved.count) back(list, "error", "Someone else changed that session just now. Look at it again.");
+  const n = rest.reduce((sum, r) => sum + r.count, 0), also = n ? ` and ${n} later ${n === 1 ? "session" : "sessions"}` : "";
+  await audit({ actor: user, action: "session.changed", summary: `${user.name} changed "${session.title}"${also} for ${classLabel(cls)}${shift ? `: ${formatDateTime(session.startsAt)} to ${formatDateTime(startsAt)}` : ""}`, entityType: "session", entityId: id });
+  // Another title alone is not worth a message.
+  const told = shift !== 0 || newLink || n > 0;
+  if (told) await notify(await classMemberIds(classId), {
+    title: `${shift ? "New time" : "New link"}: ${title}`,
+    body: `${cls.course.title}. ${shift ? `Now ${formatDateTime(startsAt)} (Liberia time), not ${formatDateTime(session.startsAt)}.` : `${formatDateTime(startsAt)} (Liberia time). ${meetingUrl ? "The new link to join is on your class page." : "It is held in your classroom on TIME Learning."}`}${n ? ` The ${n === 1 ? "session" : `${n} weekly sessions`} after it ${n === 1 ? "changes" : "change"} the same way.` : ""}`,
+    href: `/learn/${classId}`,
+  });
+  await refreshClassTimes(classId);
+  back(list, "ok", `"${title}"${also} changed.${told ? " Your students have been told." : ""}`);
+}
+
+// A session that will not happen. Once attendance is taken it stays.
 export async function cancelSessionAction(form: FormData) {
   const classId = String(form.get("classId") ?? "");
   const returnTo = `/teach/${classId}/sessions`;

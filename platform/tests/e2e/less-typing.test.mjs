@@ -24,9 +24,50 @@ test("weekly classes are added at once, and students are told once", async () =>
   assert.equal(n, 1);
 });
 
+const told = (title) => testDb(`SELECT n.title, n.body FROM notification n JOIN "user" u ON u.id = n."userId" WHERE u.email = $1 AND n.title LIKE $2`, [PEOPLE.ama.email, title]);
+const planned = async () => (await testDb('SELECT title, "startsAt"::text AS at, "meetingUrl" AS url FROM class_session ORDER BY "startsAt"')).map((s) => `${s.title} ${s.at.slice(0, 16)} ${s.url.split("/").pop()}`);
+
+test("a class moves to another time, alone or with the weeks after it, in one message", async () => {
+  await leo.goto(`${URL_BASE}/teach/${classId}/sessions`);
+  await leo.click('a[aria-label="Change Week 2 live class"]');
+  await leo.waitForURL("**/change");
+  assert.equal(await leo.inputValue("#c-when"), "2030-01-22T10:00");
+  await leo.fill("#c-when", "2020-01-22T10:00");
+  await submit(leo, 'button:has-text("Save the change")');
+  await leo.locator('.notice.error:has-text("has not passed")').waitFor();
+  await leo.fill("#c-when", "2030-01-22T15:30");
+  await leo.check('input[name="later"]');
+  await shot(leo, "change-session");
+  await submit(leo, 'button:has-text("Save the change")');
+  await leo.locator('.notice.ok:has-text("and 2 later sessions changed. Your students have been told.")').waitFor();
+  await shot(leo, "sessions-list");
+  assert.deepEqual(await planned(), ["Week 1 live class 2030-01-15 10:00 term", "Week 2 live class 2030-01-22 15:30 term", "Week 3 live class 2030-01-29 15:30 term", "Week 4 live class 2030-02-05 15:30 term"]);
+  const [note, ...more] = await told("New time:%");
+  assert.equal(more.length, 0);
+  assert.match(note.body, /2 weekly sessions after it change the same way/);
+  // One alone, with only another title: nobody is disturbed.
+  await leo.click('a[aria-label="Change Week 4 live class"]');
+  await leo.waitForURL("**/change");
+  assert.equal(await leo.locator('input[name="later"]').count(), 0, "nothing comes after the last one");
+  await leo.fill("#c-title", "Revision class");
+  await submit(leo, 'button:has-text("Save the change")');
+  await leo.locator('.notice.ok:text-is(\'"Revision class" changed.\')').waitFor();
+  assert.equal((await told("New %")).length, 1);
+  // Not for students, and not once it has started.
+  const [{ id }] = await testDb("SELECT id FROM class_session WHERE title = 'Revision class'");
+  const ama = await as(ctx, PEOPLE.ama);
+  assert.equal((await ama.goto(`${URL_BASE}/teach/${classId}/sessions/${id}/change`)).status(), 404);
+  await ama.context().close();
+  await testDb(`UPDATE class_session SET "startsAt" = now() - interval '1 hour' WHERE id = $1`, [id]);
+  assert.equal((await leo.goto(`${URL_BASE}/teach/${classId}/sessions/${id}/change`)).status(), 404);
+  await leo.goto(`${URL_BASE}/teach/${classId}/sessions`);
+  await leo.locator('section[aria-labelledby="to-take-h"] tr:has-text("Revision class")').waitFor();
+  await testDb(`UPDATE class_session SET "startsAt" = '2030-02-05 10:00' WHERE id = $1`, [id]);
+});
+
 test("attendance: one tap for everyone else, and a mark already made stays", async () => {
   await leo.goto(`${URL_BASE}/teach/${classId}/sessions`);
-  await leo.click('a:has-text("Take attendance")');
+  await leo.click('a:has-text("Take attendance") >> nth=0');
   await leo.waitForURL(/\/sessions\/\w+/);
   await leo.locator("fieldset", { hasText: "Ben Dolo" }).locator('input[value="ABSENT"]').check();
   await leo.click('button:has-text("Mark the rest present")');

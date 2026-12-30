@@ -10,3 +10,7 @@ export function weekly(title: string, startsAt: Date, weeks: number): { title: s
     startsAt: new Date(startsAt.getTime() + i * WEEK_MS),
   }));
 }
+
+// The sessions after this one on the same weekday at the same time.
+export const sameWeekly = <T extends { startsAt: Date }>(first: { startsAt: Date }, all: T[]): T[] =>
+  all.filter((s) => s.startsAt > first.startsAt && (s.startsAt.getTime() - first.startsAt.getTime()) % WEEK_MS === 0);
