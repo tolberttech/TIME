@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { isCorrect } from "@/lib/grading";
 import { PRACTICE_MAX, rightAnswer } from "@/lib/practice";
 import { readQuestion } from "@/lib/question-form";
+import { readyList } from "@/lib/question-list";
 
 // The lecturer's lesson, checked to belong to this class's course.
 async function staffLesson(form: FormData) {
@@ -47,6 +48,21 @@ export async function savePracticeAction(form: FormData) {
   await changed(lesson.id);
   await audit({ actor: user, action: "content.lesson_updated", summary: `${user.name} ${id ? "changed" : "added"} a practice question in the lesson "${lesson.title}" in ${cls.course.title}`, entityType: "lesson", entityId: lesson.id });
   back(page, "ok", `${id ? "Question changed." : "Question added."}${lesson.status === "PUBLISHED" ? " Students can see it now." : " Students see it when you publish the lesson."}`);
+}
+
+// Adds a list of practice questions, pasted from a document.
+export async function addPracticeListAction(form: FormData) {
+  const { user, cls, lesson, page } = await staffLesson(form);
+  const last = await prisma.practiceQuestion.aggregate({ where: { lessonId: lesson.id }, _count: true, _max: { sort: true } });
+  const room = PRACTICE_MAX - last._count;
+  if (room < 1) back(page, "error", `A lesson can have up to ${PRACTICE_MAX} practice questions.`);
+  const read = readyList(String(form.get("list") ?? ""), room);
+  if ("error" in read) back(page, "error", read.error);
+  await prisma.practiceQuestion.createMany({ data: read.list.map((q, i) => ({ ...q.question, reason: q.reason, lessonId: lesson.id, sort: (last._max.sort ?? -1) + 1 + i })) });
+  await changed(lesson.id);
+  const what = read.list.length === 1 ? "1 question" : `${read.list.length} questions`;
+  await audit({ actor: user, action: "content.lesson_updated", summary: `${user.name} added ${what} for practice to the lesson "${lesson.title}" in ${cls.course.title}`, entityType: "lesson", entityId: lesson.id });
+  back(page, "ok", `${what} added.${lesson.status === "PUBLISHED" ? " Students can see them now." : " Students see them when you publish the lesson."}`);
 }
 
 export async function deletePracticeAction(form: FormData) {

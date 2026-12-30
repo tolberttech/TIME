@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { changeDueAction, addQuestionAction, copyAssessmentAction, deleteQuestionAction, giveTimeAction, remindClassAction, resetAttemptAction, saveGuideAction, showAnswersAction, setAssessmentStatusAction } from "@/app/assessment-actions";
+import { changeDueAction, addQuestionAction, addQuestionListAction, copyAssessmentAction, deleteQuestionAction, giveTimeAction, remindClassAction, resetAttemptAction, saveGuideAction, showAnswersAction, setAssessmentStatusAction } from "@/app/assessment-actions";
 import { GuideTable } from "@/components/marking-guide";
 import { Notices } from "@/components/notice";
 import { QuestionAnswers, QuestionFields } from "@/components/question-fields";
+import { QuestionList } from "@/components/question-list";
+import { LIST_MAX } from "@/lib/question-list";
 import { classLabel } from "@/lib/academics";
 import { requireClassStaff } from "@/lib/class-access";
 import { prisma } from "@/lib/db";
@@ -72,6 +74,12 @@ export default async function AssessmentPage({ params, searchParams }: { params:
               {a.status === "DRAFT" && <form action={deleteQuestionAction}>{hidden}<input type="hidden" name="questionId" value={q.id} /><button className="btn ghost sm" type="submit">Remove question</button></form>}
             </div>
           ))}
+          {a.status === "DRAFT" && (
+            <details>
+              <summary>Paste many questions at once</summary>
+              <form className="card form" action={addQuestionListAction} style={{ marginTop: 10 }}>{hidden}<QuestionList key={a.questions.length} most={LIST_MAX} marks /></form>
+            </details>
+          )}
           {a.status === "DRAFT" ? (
             <form className="card form" action={addQuestionAction}>
               <h3>Add a question</h3>

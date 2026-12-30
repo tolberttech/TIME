@@ -17,6 +17,7 @@ import { asGuide, readGuide, readParts, total } from "@/lib/marking-guide";
 import { classMemberIds, notify } from "@/lib/notify";
 import { classCan } from "@/lib/permissions";
 import { readQuestion } from "@/lib/question-form";
+import { LIST_MAX, readyList } from "@/lib/question-list";
 import { requireUser } from "@/lib/session";
 
 const value = (form: FormData, key: string) => { const v = form.get(key); return typeof v === "string" && v.trim() !== "" ? v : undefined; };
@@ -213,6 +214,31 @@ export async function addQuestionAction(form: FormData) {
   });
   await audit({ actor: user, action: "assessment.question_added", summary: `${user.name} added a question to "${a.title}"`, entityType: "assessment", entityId: id });
   back(returnTo, "ok", "Question added.");
+}
+
+// Adds a whole list of questions, pasted from a document.
+export async function addQuestionListAction(form: FormData) {
+  const classId = String(form.get("classId") ?? "");
+  const id = String(form.get("assessmentId") ?? "");
+  const returnTo = `/teach/${classId}/assessments/${id}`;
+  const { user } = await requireMarker(classId);
+  const read = readyList(String(form.get("list") ?? ""), LIST_MAX);
+  if ("error" in read) back(returnTo, "error", read.error);
+  const each = questionPoints.safeParse(value(form, "each") ?? "1");
+  if (!each.success) back(returnTo, "error", firstProblem(each.error));
+  const list = read.list.map((q) => ({ ...q.question, points: q.points ?? each.data }));
+  const a = await prisma.$transaction(async (tx) => {
+    // Changing the quiz first keeps it a draft until the questions are in.
+    const { count } = await tx.assessment.updateMany({ where: { id, classId, kind: "QUIZ", status: "DRAFT" }, data: { maxScore: { increment: list.reduce((n, q) => n + q.points, 0) } } });
+    if (!count) return null;
+    const last = await tx.question.aggregate({ where: { assessmentId: id }, _max: { sort: true } });
+    await tx.question.createMany({ data: list.map((q, i) => ({ ...q, assessmentId: id, sort: (last._max.sort ?? -1) + 1 + i })) });
+    return tx.assessment.findUnique({ where: { id }, select: { title: true } });
+  });
+  if (!a) back(returnTo, "error", "Questions can be changed only while the quiz is a draft.");
+  const what = list.length === 1 ? "1 question" : `${list.length} questions`;
+  await audit({ actor: user, action: "assessment.question_added", summary: `${user.name} added ${what} to "${a.title}"`, entityType: "assessment", entityId: id });
+  back(returnTo, "ok", `${what} added. Read them once before you open the quiz.`);
 }
 
 export async function deleteQuestionAction(form: FormData) {
