@@ -1401,3 +1401,14 @@ model AppError {
   @@index([lastAt])
   @@map("app_error")
 }
+
+// How many tries were made in the current stretch of time (src/lib/tries.ts). The key is a code that cannot be
+// turned back into an internet address or an account, and changes with every stretch.
+model Tries {
+  key   String   @id
+  count Int      @default(0)
+  until DateTime
+
+  @@index([until])
+  @@map("tries")
+}

@@ -76,6 +76,7 @@ You can open any class as its lecturer would: lessons, sessions, attendance, ass
 ## If something goes wrong
 
 - **A person cannot sign in:** check the account is not suspended, then set a new password. If they use the second step and lost both their phone and their paper codes, the same page lets an administrator turn it off. Be sure who you are speaking to.
+- **Password guessing:** after 5 wrong passwords an account waits 10 minutes. After 60 from one internet connection within 15 minutes, new devices on that connection wait too; phones and computers already used with an account are not held up. At most 100 accounts an hour can be opened from one connection. **Activity** shows when a connection reaches a limit. If you register many people at one place, this is enough for a normal day.
 - **Your own second step:** nobody can turn it off for the only administrator, so keep your paper codes safe.
 - **A decision was made in error:** it cannot be silently undone. Make the correcting change (for example reopen the class, or revoke the certificate with a reason) so that the log shows both.
 - **The platform is down:** open `/api/health` on the platform's address. If it does not answer `{"ok":true}`, contact whoever manages the hosting and the database.
