@@ -16,17 +16,19 @@ export default async function Users({ searchParams }: { searchParams: Promise<Re
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const role = isRole(params.role) ? params.role : null;
+  const forgot = params.show === "password" && can(me.role, "users.resetPassword");
   const page = Math.max(1, Number(params.page) || 1);
   const where: Prisma.UserWhereInput = {
     ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }, { studentNumber: { contains: q, mode: "insensitive" } }, ...(normalisePhone(q) ? [{ phoneKey: normalisePhone(q) }] : [])] } : {}),
     ...(role ? { role } : {}),
+    ...(forgot ? { passwordHelpAt: { not: null }, status: "ACTIVE" } : {}),
   };
   const [users, total] = await Promise.all([
     prisma.user.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PAGE, take: PAGE }),
     prisma.user.count({ where }),
   ]);
   const manage = can(me.role, "users.manage");
-  const link = (p: number) => `/admin/users?${new URLSearchParams({ ...(q ? { q } : {}), ...(role ? { role } : {}), page: String(p) })}`;
+  const link = (p: number) => `/admin/users?${new URLSearchParams({ ...(q ? { q } : {}), ...(role ? { role } : {}), ...(forgot ? { show: "password" } : {}), page: String(p) })}`;
   return (
     <div className="stack lg">
       <div className="stack">
@@ -43,6 +45,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<Re
           <button className="btn sm" type="submit">Search</button>
         </form>
         {can(me.role, "people.control") && <p className="small muted">Open a person&apos;s name to add them to a class, pause, remove, suspend or delete them.</p>}
+        {forgot && <p className="notice info">These people forgot their password. Choose <strong>New password</strong> beside a name. <Link href="/admin/users">Show every account</Link>.</p>}
         <p className="muted small">{total} {total === 1 ? "account" : "accounts"}</p>
       </div>
       <div tabIndex={0} className="table-wrap"><table>

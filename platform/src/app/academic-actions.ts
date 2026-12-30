@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { back, firstProblem, UserProblem } from "@/lib/action-helpers";
+import { clearTries, WRONG_FOR_ACCOUNT } from "@/lib/tries";
 import { classLabel, TRACK_LABEL } from "@/lib/academics";
 import { auth } from "@/lib/auth";
 import { MIN_PASSWORD } from "@/lib/auth-core";
@@ -371,10 +372,14 @@ export async function resetPasswordAction(form: FormData) {
 
   const ctx = await auth.$context;
   await ctx.internalAdapter.updatePassword(userId, await ctx.password.hash(parsed.data.password));
-  // Sign the person out everywhere so only the new password works.
-  await prisma.session.deleteMany({ where: { userId } });
+  // Sign the person out everywhere so only the new password works, and only until they choose their own.
+  await prisma.$transaction([
+    prisma.session.deleteMany({ where: { userId } }),
+    prisma.user.update({ where: { id: userId }, data: { passwordTemporary: true, passwordHelpAt: null } }),
+  ]);
+  await clearTries(WRONG_FOR_ACCOUNT, target.email);
   await audit({ actor: user, action: "user.password_reset", summary: `${user.name} set a new password for ${target.name}`, entityType: "user", entityId: userId });
-  back("/admin/users", "ok", `${target.name} has a new password. Give it to them in person or by phone, and ask them to change it under Your account after signing in.`);
+  back("/admin/users", "ok", `${target.name} has a new password. Give it to them in person or by phone. They choose their own when they sign in with it.`);
 }
 
 // ---- Waiting for a course that is not open yet (students) ----

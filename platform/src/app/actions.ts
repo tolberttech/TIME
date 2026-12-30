@@ -110,8 +110,10 @@ export async function signInAction(form: FormData) {
   const lockKey = email ?? tried;
 
   // Slow down password guessing: after 5 failed tries for one account, wait 10 minutes.
+  // Tries before the office set a new password no longer count.
+  const reset = email ? await prisma.auditLog.findFirst({ where: { action: "user.password_reset", entityId: (await prisma.user.findUnique({ where: { email }, select: { id: true } }))?.id ?? "" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }) : null;
   const recentFailures = await prisma.auditLog.count({
-    where: { action: "auth.sign_in_failed", entityType: "email", entityId: lockKey, createdAt: { gte: new Date(Date.now() - LOCK_MINUTES * 60_000) } },
+    where: { action: "auth.sign_in_failed", entityType: "email", entityId: lockKey, createdAt: { gte: new Date(Math.max(Date.now() - LOCK_MINUTES * 60_000, reset?.createdAt.getTime() ?? 0)) } },
   });
   if (recentFailures >= MAX_FAILED_SIGN_INS) back("/sign-in", "error", `Too many failed attempts. Wait ${LOCK_MINUTES} minutes and try again.`, keep);
 
@@ -138,8 +140,11 @@ export async function signInAction(form: FormData) {
   }
   if (problem) back("/sign-in", "error", problem, keep);
   await noGuess();
+  // They remembered it, or have the new one: nobody needs to help any more.
+  await prisma.user.updateMany({ where: { id: signedIn, passwordHelpAt: { not: null } }, data: { passwordHelpAt: null } });
   // The sign-in counts only once the code is entered: see getCurrentUser.
   if (await prisma.user.count({ where: { id: signedIn, twoStepAt: { not: null } } })) redirect(`/sign-in/code${next ? `?next=${encodeURIComponent(next)}` : ""}`);
+  if (await prisma.user.count({ where: { id: signedIn, passwordTemporary: true } })) redirect("/sign-in/new-password");
   await rememberDevice(signedIn);
   redirect(next ?? "/dashboard");
 }

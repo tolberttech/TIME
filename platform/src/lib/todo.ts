@@ -9,7 +9,7 @@ export async function waitingFor(role: Role): Promise<Waiting[]> {
   const topics = supportCategoriesFor(role);
   const none = Promise.resolve(0);
   const s = (n: number, one: string, many: string) => (n === 1 ? one : many);
-  const [approvals, payments, refunds, help, lessons, noLecturer, reports, problems] = await Promise.all([
+  const [approvals, payments, refunds, help, lessons, noLecturer, reports, problems, passwords] = await Promise.all([
     types.length ? prisma.approvalRequest.count({ where: { status: "PENDING", type: { in: types } } }) : none,
     can(role, "finance.manage") ? prisma.payment.count({ where: { status: "SUBMITTED" } }) : none,
     can(role, "finance.manage") ? prisma.refund.count({ where: { status: "APPROVED" } }) : none,
@@ -19,12 +19,14 @@ export async function waitingFor(role: Role): Promise<Waiting[]> {
     can(role, "setup.manage") ? prisma.courseClass.count({ where: { status: { not: "ENDED" }, enrolments: { some: { status: "ACTIVE" } }, staff: { none: { role: "LECTURER" } } } }) : none,
     can(role, "people.moderate") ? prisma.personReport.count({ where: { handledAt: null } }) : none,
     can(role, "system.view") ? prisma.appError.count() : none,
+    can(role, "users.resetPassword") ? prisma.user.count({ where: { passwordHelpAt: { not: null }, status: "ACTIVE" } }) : none,
   ]);
   return [
     { count: approvals, label: s(approvals, "request to decide", "requests to decide"), href: "/admin/approvals" },
     { count: payments, label: s(payments, "payment to check", "payments to check"), href: "/finance/payments" },
     { count: refunds, label: s(refunds, "refund to pay out", "refunds to pay out"), href: "/finance/refunds" },
     { count: help, label: s(help, "help request to answer", "help requests to answer"), href: "/admin/support" },
+    { count: passwords, label: s(passwords, "person needs a new password", "people need a new password"), href: "/admin/users?show=password" },
     { count: noLecturer, label: s(noLecturer, "class with students but no lecturer", "classes with students but no lecturer"), href: "/admin/classes" },
     { count: lessons, label: s(lessons, "new lesson to check", "new lessons to check"), href: "/admin/content" },
     { count: reports, label: s(reports, "report about a person", "reports about people"), href: "/admin/conduct" },

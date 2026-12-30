@@ -63,6 +63,10 @@ model User {
   classAlarm     Boolean    @default(false)
   // Set while signing in also needs a code from the person's authenticator app
   twoStepAt      DateTime?
+  // When someone who forgot this account's password asked for a new one; empty once it is dealt with
+  passwordHelpAt    DateTime?
+  // The password was set by the office: the person must choose their own when they sign in
+  passwordTemporary Boolean   @default(false)
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
@@ -107,6 +111,7 @@ model User {
 
   lessonAnswers LessonQuestion[]
 
+  @@index([passwordHelpAt])
   @@map("user")
 }
 

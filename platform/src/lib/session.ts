@@ -16,6 +16,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!user || user.status !== "ACTIVE" || !isRole(user.role)) return null;
   // With a second step, the password alone opens nothing: this sign-in must have had its code too.
   if (user.twoStepAt && !(await prisma.session.count({ where: { id: session.session.id, codeAt: { not: null } } }))) return null;
+  // With a password from the office, nothing opens until they have chosen their own.
+  if (user.passwordTemporary) return null;
   return { id: user.id, name: user.name, email: user.email, phone: user.phone, role: user.role, photo: photoUrl(user.id, user.photoAt) };
 });
 
@@ -28,6 +30,14 @@ export async function waitingForCode(): Promise<{ userId: string; name: string; 
   return s && { userId: s.userId, name: s.user.name, sessionId: id };
 }
 
+// Someone signed in with a password the office gave them, who still has to choose their own.
+export async function waitingForNewPassword() {
+  const id = await currentSessionId();
+  if (!id) return null;
+  const s = await prisma.session.findFirst({ where: { id, user: { status: "ACTIVE", passwordTemporary: true }, OR: [{ codeAt: { not: null } }, { user: { twoStepAt: null } }] }, select: { user: { select: { id: true, name: true, email: true, phone: true } } } });
+  return s && { ...s.user, sessionId: id };
+}
+
 // Which sign-in this is, for what belongs to one phone and not to the person.
 export async function currentSessionId(): Promise<string | null> {
   return (await auth.api.getSession({ headers: await headers() }))?.session.id ?? null;
@@ -35,7 +45,7 @@ export async function currentSessionId(): Promise<string | null> {
 
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user) redirect("/sign-in");
+  if (!user) redirect((await waitingForNewPassword()) ? "/sign-in/new-password" : "/sign-in");
   return user;
 }
 

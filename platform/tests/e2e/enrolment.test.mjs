@@ -223,7 +223,10 @@ test("an administrator sets a new password; the old one stops working and the pe
   await signIn(student, ama);
   assert.match(await student.locator(".notice.error").innerText(), /not correct/);
   await signIn(student, { ...ama, password: "a-brand-new-password" });
-  await student.waitForURL("**/dashboard");
+  await student.waitForURL("**/sign-in/new-password");
+  await student.fill("#password", "seven-tall-palms");
+  await submit(student, 'button:has-text("Save and continue")');
+  await student.waitForURL("**/dashboard?**");
   await student.context().close();
   await admin.context().close();
 });

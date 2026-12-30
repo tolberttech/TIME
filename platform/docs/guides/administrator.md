@@ -11,7 +11,7 @@ You can see everything and step in anywhere. Use that power sparingly: each offi
 - **Suspend** an account to stop a person signing in anywhere. Restore it the same way.
 - **Delete** an account only when you are sure: it cannot be undone. Results, certificates and fee records are kept under "Deleted account". You give a reason, which stays in the activity log.
 - **Students who signed up with a phone number** have no email; the accounts list shows their number instead. Search by the number to find them.
-- **New password:** sets a password for someone who has forgotten theirs and signs them out everywhere. Give it to them in person or by phone, never in a group chat, and ask them to change it under **Your account** once they have signed in.
+- **New password:** sets a password for someone who has forgotten theirs and signs them out everywhere. People ask from the sign-in page, and you see them under **Waiting for you** on your home page. **Call the number on their account yourself**; never give a password to someone who calls from another number, and never in a group chat. A password is suggested for you. They must choose their own when they sign in.
 - To change **your own** password, choose your name at the top of the page.
 - The platform always keeps at least one administrator. Keep **two** administrator accounts, held by two different people.
 
