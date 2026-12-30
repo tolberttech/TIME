@@ -10,6 +10,8 @@ import { requireCapability } from "@/lib/session";
 
 export const metadata = { title: "Student balances" };
 
+const PAGE = 100;
+
 const FILTERS = {
   all: ["Everyone", () => true],
   due: [`Due in ${WARN_DAYS} days`, (s: FeeStatus) => s.state === "OWING" && s.daysLeft !== null && s.daysLeft <= WARN_DAYS],
@@ -23,18 +25,27 @@ export default async function Balances({ searchParams }: { searchParams: Promise
   const params = await searchParams;
   const show = typeof params.show === "string" && params.show in FILTERS ? (params.show as keyof typeof FILTERS) : "all";
   const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
-  const enrolments = await prisma.enrolment.findMany({
+  // The balance of every student is worked out before any are left off the page, so nobody who owes is missed.
+  const everyone = await prisma.enrolment.findMany({
     where: { status: "ACTIVE", ...(q ? { user: { OR: [{ name: { contains: q, mode: "insensitive" } }, { studentNumber: { contains: q, mode: "insensitive" } }] } } : {}) },
-    include: { user: true, class: { include: { course: true, intake: true } } }, orderBy: { user: { name: "asc" } }, take: 500,
+    select: { id: true }, orderBy: [{ user: { name: "asc" } }, { id: "asc" }],
   });
-  const statuses = await feeStatuses(enrolments.map((e) => e.id));
-  const rows = enrolments.filter((e) => FILTERS[show][1](statuses.get(e.id)!));
+  const statuses = await feeStatuses(everyone.map((e) => e.id));
+  const matching = everyone.filter((e) => { const s = statuses.get(e.id); return !!s && FILTERS[show][1](s); });
+  const pages = Math.max(1, Math.ceil(matching.length / PAGE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(params.page)) || 1));
+  const rows = await prisma.enrolment.findMany({
+    where: { id: { in: matching.slice((page - 1) * PAGE, page * PAGE).map((e) => e.id) } },
+    include: { user: true, class: { include: { course: true, intake: true } } }, orderBy: [{ user: { name: "asc" } }, { id: "asc" }],
+  });
+  const owed = matching.reduce((n, e) => n + statuses.get(e.id)!.balanceCents, 0);
+  const link = (p: number) => `/finance/students?${new URLSearchParams({ show, ...(q ? { q } : {}), page: String(p) })}`;
   return (
     <div className="stack lg">
       <div className="stack">
         <h1>Student balances</h1>
         <SubNav label="Show">
-          {Object.entries(FILTERS).map(([k, [label]]) => <Link key={k} href={`/finance/students?show=${k}`} aria-current={show === k ? "page" : undefined}>{label}</Link>)}
+          {Object.entries(FILTERS).map(([k, [label]]) => <Link key={k} href={`/finance/students?${new URLSearchParams({ show: k, ...(q ? { q } : {}) })}`} aria-current={show === k ? "page" : undefined}>{label}</Link>)}
         </SubNav>
         <form className="inline-form" method="get" role="search">
           <input type="hidden" name="show" value={show} />
@@ -42,6 +53,7 @@ export default async function Balances({ searchParams }: { searchParams: Promise
           <input id="q" name="q" type="search" placeholder="Name or student no." defaultValue={q} />
           <button className="btn sm" type="submit">Search</button>
         </form>
+        {matching.length > 0 && <p className="muted small">{matching.length} {matching.length === 1 ? "enrolment" : "enrolments"}, {formatUsd(owed)} still owed in all.</p>}
       </div>
       <div tabIndex={0} className="table-wrap"><table>
         <thead><tr><th>Student</th><th>Class</th><th>Charged</th><th>Paid</th><th>Balance</th><th>Due</th><th>Status</th></tr></thead>
@@ -63,6 +75,13 @@ export default async function Balances({ searchParams }: { searchParams: Promise
           {rows.length === 0 && <tr><td colSpan={7}>No students match.</td></tr>}
         </tbody>
       </table></div>
+      {pages > 1 && (
+        <div className="pager">
+          {page > 1 ? <a className="btn ghost sm" href={link(page - 1)}>Back</a> : <span />}
+          <span className="muted small">Page {page} of {pages}</span>
+          {page < pages ? <a className="btn ghost sm" href={link(page + 1)}>Next</a> : <span />}
+        </div>
+      )}
     </div>
   );
 }

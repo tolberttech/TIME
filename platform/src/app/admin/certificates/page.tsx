@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { revokeCertificateAction, saveNumberingAction } from "@/app/certificate-actions";
 import { Notices } from "@/components/notice";
+import { Shown } from "@/components/shown";
 import { PREFIXES } from "@/lib/certificate";
 import { lastPaperKey } from "@/lib/certificate-data";
 import { prisma } from "@/lib/db";
@@ -16,11 +17,13 @@ export default async function AdminCertificates({ searchParams }: { searchParams
   const me = await requireCapability("certificates.view");
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
-  const [certs, settings] = await Promise.all([
+  const where = q ? { OR: [{ holderName: { contains: q, mode: "insensitive" as const } }, { number: { contains: q, mode: "insensitive" as const } }] } : {};
+  const [certs, total, settings] = await Promise.all([
     prisma.certificate.findMany({
-      where: q ? { OR: [{ holderName: { contains: q, mode: "insensitive" } }, { number: { contains: q, mode: "insensitive" } }] } : {},
+      where,
       orderBy: { createdAt: "desc" }, take: 200,
     }),
+    prisma.certificate.count({ where }),
     prisma.setting.findMany({ where: { key: { in: PREFIXES.map(lastPaperKey) } } }),
   ]);
   const last = (p: string) => settings.find((s) => s.key === lastPaperKey(p))?.value ?? "0";
@@ -34,6 +37,7 @@ export default async function AdminCertificates({ searchParams }: { searchParams
           <input id="q" name="q" type="search" placeholder="Name or ID number" defaultValue={q} />
           <button className="btn sm" type="submit">Search</button>
         </form>
+        <Shown shown={certs.length} total={total} one="certificate" many="certificates" hint="These are the newest. Search to find an older one." />
       </div>
       <div tabIndex={0} className="table-wrap"><table>
         <thead><tr><th>ID number</th><th>Awarded to</th><th>Award</th><th>Awarded on</th><th>Issued by</th><th>Status</th><th></th></tr></thead>

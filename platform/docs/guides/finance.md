@@ -13,7 +13,7 @@ You work from **Finance** in the menu. Approvals and the help desk are under **A
 ## Each day
 
 1. Open **Payments**. Each entry is a payment a student says they have made, with the amount and the reference.
-2. Find the same reference in the Mobile Money statement or the bank statement.
+2. Find the same reference in the Mobile Money statement or the bank statement. To go the other way, type a reference, receipt number or name from the statement in the search box; it also tells you if that payment was already confirmed or rejected.
 3. If it is there and the amount matches, choose **Confirm payment**. The student gets a numbered receipt and, if it is their first payment, their class opens.
 4. If it is not there, choose **Reject** and say why. The student is told and can send it again.
 
@@ -21,7 +21,7 @@ You work from **Finance** in the menu. Approvals and the help desk are under **A
 
 ## Balances
 
-- **Student balances** lists every student with what they were charged, what they have paid and what they owe. Search by name or student number.
+- **Student balances** lists every student with what they were charged, what they have paid and what they owe. Search by name or student number, or choose **Access paused** or **Any balance**; the total still owed is shown above the list.
 - Open a student to **Add charge** (for example a resit fee) or **Record payment** for money received directly at the office.
 
 ## The eight-week rule

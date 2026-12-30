@@ -212,3 +212,31 @@ test("leadership can see finance but not change it, and every money action is in
   assert.deepEqual(admin.problems, []);
   await admin.context().close();
 });
+
+test("a payment is found by its reference, and a student who owes is found however many there are", async () => {
+  const fiona = await as(ctx, finance, DESK);
+  // Already confirmed, so nothing is waiting under it: the page says where it is.
+  await fiona.goto(`${URL_BASE}/finance/payments?q=mp+2611.0412.a`);
+  assert.match(await fiona.locator("main").innerText(), /1 payment matches under Confirmed and rejected/);
+  await fiona.click('.notice.info a:has-text("Confirmed and rejected")');
+  await fiona.waitForURL(/show=decided/);
+  assert.equal(await fiona.locator("article").count(), 1);
+  assert.match(await fiona.locator("article").innerText(), /MP2611\.0412\.A[\s\S]*R-000001/);
+
+  // 620 more students. The last one, by name, is the only one whose access is paused.
+  await testDb(`INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") SELECT 'y' || n, 'Extra ' || lpad(n::text, 4, '0'), 'y' || n || '@example.test', true, now(), now() FROM generate_series(1, 620) n`);
+  await testDb(`INSERT INTO enrolment (id, "userId", "classId", "updatedAt") SELECT 'y' || n, 'y' || n, $1, now() FROM generate_series(1, 620) n`, [classId]);
+  await testDb(`INSERT INTO charge (id, "enrolmentId", kind, description, "amountCents") VALUES ('y1', 'y620', 'TUITION', 'Tuition', 10000)`);
+  await testDb(`INSERT INTO payment (id, "enrolmentId", "amountCents", method, reference, "paidOn", status) VALUES ('y1', 'y620', 4000, 'MOBILE_MONEY', 'YTEST1', (now() - interval '90 days')::date, 'CONFIRMED')`);
+  await fiona.goto(`${URL_BASE}/finance/students?show=overdue`);
+  assert.match(await fiona.locator("tbody").innerText(), /Extra 0620/);
+  assert.match(await fiona.locator("main").innerText(), /1 enrolment, US\$60 still owed in all/);
+  await fiona.goto(`${URL_BASE}/finance/students`);
+  assert.match(await fiona.locator(".pager").innerText(), /Page 1 of 7/);
+  await fiona.click('.pager a:has-text("Next")');
+  await fiona.waitForURL(/page=2/);
+  assert.equal(await fiona.locator("tbody tr").count(), 100);
+  if (process.env.SHOT_DIR) { await fiona.goto(`${URL_BASE}/finance/payments?show=decided`); await fiona.screenshot({ path: `${process.env.SHOT_DIR}/payments.png` }); }
+  assert.deepEqual(fiona.problems, []);
+  await fiona.context().close();
+});

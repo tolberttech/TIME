@@ -1,6 +1,7 @@
 import { SubNav } from "@/components/sub-nav";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Shown } from "@/components/shown";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { SUPPORT_LABEL, supportCategoriesFor } from "@/lib/permissions";
@@ -17,10 +18,12 @@ export default async function SupportDesk({ searchParams }: { searchParams: Prom
   const params = await searchParams;
   const closed = params.show === "closed";
   // Each role sees only the kinds of request it answers.
-  const tickets = await prisma.supportTicket.findMany({
-    where: { category: { in: categories }, status: closed ? "CLOSED" : { not: "CLOSED" } },
-    orderBy: [{ status: "asc" }, { updatedAt: "asc" }], take: 100, include: { user: true },
-  });
+  const where = { category: { in: categories }, status: closed ? "CLOSED" as const : { not: "CLOSED" as const } };
+  const [tickets, total] = await Promise.all([
+    // Open: the one that has waited longest first. Closed: the newest first.
+    prisma.supportTicket.findMany({ where, orderBy: closed ? { updatedAt: "desc" } : [{ status: "asc" }, { updatedAt: "asc" }], take: 100, include: { user: true } }),
+    prisma.supportTicket.count({ where }),
+  ]);
   return (
     <div className="stack lg">
       <div className="stack">
@@ -30,6 +33,7 @@ export default async function SupportDesk({ searchParams }: { searchParams: Prom
           <Link href="/admin/support" aria-current={closed ? undefined : "page"}>Open</Link>
           <Link href="/admin/support?show=closed" aria-current={closed ? "page" : undefined}>Closed</Link>
         </SubNav>
+        <Shown shown={tickets.length} total={total} one="request" many="requests" hint={closed ? "These are the newest." : "The next ones appear as you close these."} />
       </div>
       <div tabIndex={0} className="table-wrap"><table>
         <thead><tr><th>Request</th><th>From</th><th>About</th><th>Updated</th><th>Status</th></tr></thead>
