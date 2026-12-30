@@ -73,7 +73,7 @@ Choose some words or a line, then tap **Heading**, **Small heading**, **Bold**, 
 2. Choose **Open to students** when it is ready, and **Close** when it is over. Students are notified when it opens.
 3. For written, paper or practical work you can **Add a marking guide**: one part on each line with its marks, for example `Neat stitching = 5`. Students see what earns marks before they start, you mark each part, and the total is added up for you. The guide cannot change once marks have been given.
 4. **Make a copy** at the bottom of an assessment uses it again, with its questions and guide, in this class or another class you teach. The copy is a draft.
-5. Mark written work from **Students' work**. **Save and mark the next** goes straight on to the next student. **Let them take it again** resets one student's attempt. Each student is told as soon as their mark is saved.
+5. Mark written work from **Students' work**. **Save and mark the next** goes straight on to the next student. **Let them take it again** resets one student's attempt. Each student is told as soon as their mark is saved. Under the feedback box you see **your earlier comments**: tap one to add it, then change it if you like. A comment that names a student is never offered for another.
 6. Lessons, marks and feedback you are writing are kept on your device until you save them, so a lost connection or a closed page loses nothing. Files are not kept this way.
 
 ### Results
