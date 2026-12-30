@@ -2,6 +2,8 @@ import Link from "next/link";
 import { contactOf } from "@/lib/phone";
 import { notFound } from "next/navigation";
 import { resetPasswordAction } from "@/app/academic-actions";
+import { clearTwoStepAction } from "@/app/two-step-actions";
+import { can } from "@/lib/permissions";
 import { Notices } from "@/components/notice";
 import { MIN_PASSWORD } from "@/lib/auth-core";
 import { prisma } from "@/lib/db";
@@ -31,6 +33,13 @@ export default async function ResetPassword({ params, searchParams }: { params: 
         </div>
         <button className="btn" type="submit">Set password</button>
       </form>
+      {target.twoStepAt && (
+        <section className="card stack" aria-labelledby="two-h">
+          <h2 id="two-h">Second step at sign-in</h2>
+          <p>{target.name} also needs a code from their phone to sign in.{can(me.role, "users.manage") ? " If they lost both their phone and their paper codes, turn it off here. Be sure who you are speaking to." : " If they lost their phone and their paper codes, an administrator can turn it off."}</p>
+          {can(me.role, "users.manage") && <form action={clearTwoStepAction}><input type="hidden" name="userId" value={target.id} /><button className="btn danger" type="submit">Turn off the second step</button></form>}
+        </section>
+      )}
     </div>
   );
 }

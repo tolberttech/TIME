@@ -61,9 +61,12 @@ model User {
   // Minutes before a class starts to be reminded, and whether the last reminder rings like an alarm.
   classReminders Int[]      @default([60, 10])
   classAlarm     Boolean    @default(false)
+  // Set while signing in also needs a code from the person's authenticator app
+  twoStepAt      DateTime?
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
+  twoStep          TwoStep?
   sessions         Session[]
   accounts         Account[]
   activity         AuditLog[]
@@ -107,12 +110,30 @@ model User {
   @@map("user")
 }
 
+// The optional second step at sign-in. In use only while User.twoStepAt is set.
+model TwoStep {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Encrypted with the site's own key
+  secret    String
+  // The half-minute of the last code used, so no code works twice
+  lastStep  Int      @default(0)
+  // Fingerprints of the paper codes not used yet
+  codes     String[] @default([])
+  tries     Int      @default(0)
+  triesFrom DateTime @default(now())
+
+  @@map("two_step")
+}
+
 model Session {
   id        String      @id
   expiresAt DateTime
   token     String      @unique
   ipAddress String?
   userAgent String?
+  // When the code of the second step was entered, for accounts that have one
+  codeAt    DateTime?
   userId    String
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime    @default(now())

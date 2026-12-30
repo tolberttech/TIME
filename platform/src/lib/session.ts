@@ -14,8 +14,19 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!session) return null;
   const user = await prisma.user.findUnique({ where: { id: session.user.id } });
   if (!user || user.status !== "ACTIVE" || !isRole(user.role)) return null;
+  // With a second step, the password alone opens nothing: this sign-in must have had its code too.
+  if (user.twoStepAt && !(await prisma.session.count({ where: { id: session.session.id, codeAt: { not: null } } }))) return null;
   return { id: user.id, name: user.name, email: user.email, phone: user.phone, role: user.role, photo: photoUrl(user.id, user.photoAt) };
 });
+
+// Someone whose password was right and who still has to enter a code. They have a few minutes for it.
+const CODE_MINUTES = 15;
+export async function waitingForCode(): Promise<{ userId: string; name: string; sessionId: string } | null> {
+  const id = await currentSessionId();
+  if (!id) return null;
+  const s = await prisma.session.findFirst({ where: { id, codeAt: null, createdAt: { gte: new Date(Date.now() - CODE_MINUTES * 60_000) }, user: { status: "ACTIVE", twoStepAt: { not: null } } }, select: { userId: true, user: { select: { name: true } } } });
+  return s && { userId: s.userId, name: s.user.name, sessionId: id };
+}
 
 // Which sign-in this is, for what belongs to one phone and not to the person.
 export async function currentSessionId(): Promise<string | null> {

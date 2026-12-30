@@ -75,6 +75,7 @@ You can open any class as its lecturer would: lessons, sessions, attendance, ass
 
 ## If something goes wrong
 
-- **A person cannot sign in:** check the account is not suspended, then set a new password.
+- **A person cannot sign in:** check the account is not suspended, then set a new password. If they use the second step and lost both their phone and their paper codes, the same page lets an administrator turn it off. Be sure who you are speaking to.
+- **Your own second step:** nobody can turn it off for the only administrator, so keep your paper codes safe.
 - **A decision was made in error:** it cannot be silently undone. Make the correcting change (for example reopen the class, or revoke the certificate with a reason) so that the log shows both.
 - **The platform is down:** open `/api/health` on the platform's address. If it does not answer `{"ok":true}`, contact whoever manages the hosting and the database.
