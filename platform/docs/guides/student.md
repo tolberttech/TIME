@@ -60,6 +60,7 @@ The balance is due **8 weeks after your first payment**. If it is not paid by th
 - What you write is kept on your phone until you hand it in. If the connection drops or the page closes, open the work again on the same phone and it is there. Tap **Hand in** when you have a connection. Photos and files are not kept this way: add them again.
 - A quiz with a time limit shows the time left. If time runs out while the page is open and connected, the answers you have given are handed in for you.
 - Quizzes: choose **Start the quiz**. If the quiz has a time limit, the clock starts then and does not stop. Choose **Hand in quiz** before time runs out: a quiz handed in after the time limit receives no marks. If your connection failed, tell your lecturer, who can let you take it again.
+- **Your marks so far** appears on the class page after your first mark. It shows how you are doing in each part, against the pass mark. Work you did not hand in counts as zero. It is not your final result, and it changes with every new mark.
 - Your result appears on the class page once academic leadership has approved it. If you believe it is wrong, open **Appeal this result** and explain why.
 
 ### Evaluate the course

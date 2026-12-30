@@ -76,3 +76,24 @@ export function isLate(startedAt: Date, timeLimitMinutes: number | null, now: Da
   const deadline = quizDeadline(startedAt, timeLimitMinutes);
   return !!deadline && now.getTime() > deadline.getTime() + GRACE_SECONDS * 1000;
 }
+
+// How a student is doing before the result is out, on what can be judged already: work with a mark, and work that
+// was not handed in and no longer can be, which counts as zero. Work still to do or to be marked says nothing yet.
+export type SoFar = { percent: number; parts: { category: Category; percent: number; count: number }[]; missed: number };
+export function marksSoFar(work: { category: Category; maxScore: number; score: number | null; missed: boolean }[]): SoFar | null {
+  const judged = work.filter((w) => w.score !== null || w.missed);
+  const parts = CATEGORIES.flatMap((category) => {
+    const items = judged.filter((w) => w.category === category), max = items.reduce((n, w) => n + w.maxScore, 0);
+    if (!max) return [];
+    return [{ category, share: items.reduce((n, w) => n + Math.min(w.maxScore, Math.max(0, w.score ?? 0)), 0) / max, count: items.length }];
+  });
+  if (!parts.length) return null;
+  // Rounded down, so that nobody reads "70%" while they are just below the pass mark.
+  const whole = (n: number) => Math.floor(n * 100 + 1e-9);
+  const weight = parts.reduce((n, p) => n + WEIGHTS[p.category], 0);
+  return {
+    percent: whole(parts.reduce((n, p) => n + p.share * WEIGHTS[p.category], 0) / weight),
+    parts: parts.map(({ category, share, count }) => ({ category, percent: whole(share), count })),
+    missed: judged.filter((w) => w.score === null).length,
+  };
+}

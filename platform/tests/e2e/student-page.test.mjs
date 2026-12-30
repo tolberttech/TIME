@@ -30,7 +30,7 @@ test("a lecturer opens a student from the class list and sees where to help", as
   await leo.click(`#roster-h >> xpath=ancestor::section >> a:text-is("${PEOPLE.ama.name}")`);
   await leo.waitForURL(`**/teach/${classId}/students/${amas}`);
   const main = await leo.locator("main").innerText();
-  for (const said of ["Attendance 50%", "Behind on lessons: 1 of 3", "Missed 1 piece of work", "Not handed in", "To mark", "41 of 50"]) assert.ok(main.includes(said), said);
+  for (const said of ["Attendance 50%", "Behind on lessons: 1 of 3", "Missed 1 piece of work", "Not handed in", "To mark", "41 of 50", "so far: 41%"]) assert.ok(main.includes(said), said);
   assert.doesNotMatch(main, /draft|12 of 50/i);
   await leo.click('summary:has-text("Week 1")');
   await leo.locator('li:has-text("Receipts") .pill:has-text("Not yet")').waitFor();
@@ -69,4 +69,25 @@ test("a facilitator sees it without marks; nobody else sees it at all", async ()
   await testDb(`UPDATE enrolment SET status = 'WITHDRAWN' WHERE id = $1`, [amas]);
   assert.equal((await leo.goto(page)).status(), 404, "only students who are in the class");
   await leo.context().close();
+});
+
+test("the student sees their marks so far, until the result is published", async () => {
+  await testDb(`UPDATE enrolment SET status = 'ACTIVE' WHERE id = $1`, [amas]);
+  const page = await as(ctx, PEOPLE.ama);
+  await page.goto(`${URL_BASE}/learn/${classId}`);
+  const card = page.locator('section[aria-labelledby="sofar-h"]');
+  const text = await card.innerText();
+  // The missed work counts as zero, the midterm is 82%, and the work still to be marked is left out.
+  for (const said of ["Your marks so far: 41%", "The pass mark is 70", "82%", "0%", "1 piece of work was not handed in", "not your final result"]) assert.ok(text.includes(said), said);
+  if (process.env.SHOT_DIR) await card.screenshot({ path: `${process.env.SHOT_DIR}/so-far.png` });
+  await testDb("UPDATE assessment SET \"dueAt\" = now() + interval '1 day' WHERE id = 'w1'");
+  await page.reload();
+  assert.match(await card.innerText(), /Your marks so far: 82%[\s\S]*Above the pass mark/);
+  assert.doesNotMatch(await card.innerText(), /not handed in/);
+  await card.waitFor();
+  await testDb(`INSERT INTO result ("enrolmentId", continuous, assignments, midterm, final, total, passed, status) VALUES ($1, 20, 10, 16, 26, 72, true, 'PUBLISHED')`, [amas]);
+  await page.reload();
+  assert.equal(await card.count(), 0);
+  await page.locator('h2:has-text("Your result: 72 of 100")').waitFor();
+  await page.context().close();
 });
