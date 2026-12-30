@@ -11,7 +11,7 @@ import { assertStillEligible, issueCertificate } from "@/lib/certificate-data";
 import { auth } from "@/lib/auth";
 import { classStudentIds, notify } from "@/lib/notify";
 import { MIN_PASSWORD } from "@/lib/auth-core";
-import { rememberDevice } from "@/lib/devices";
+import { knownDevice, rememberDevice } from "@/lib/devices";
 import { passwordProblem } from "@/lib/password-rules";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
@@ -24,6 +24,7 @@ import {
   type ApprovalType, type Role,
 } from "@/lib/permissions";
 import { requireUser, type CurrentUser } from "@/lib/session";
+import { addressOf, giveBack, NEW_FROM_HERE, takeTry, WRONG_FOR_ACCOUNT, WRONG_FROM_HERE } from "@/lib/tries";
 
 // ---- Accounts ----
 
@@ -53,6 +54,9 @@ export async function signUpAction(form: FormData) {
 
   const easy = passwordProblem(password, { name, email, phone });
   if (easy) back("/sign-up", "error", easy, keep);
+  const room = await takeTry(NEW_FROM_HERE, addressOf(await headers()));
+  if (room.first) await audit({ actor: null, action: "auth.many_accounts", summary: `More than ${NEW_FROM_HERE.most} accounts were opened from one internet connection within an hour. New ones from there wait until the next hour.` });
+  if (!room.ok) back("/sign-up", "error", "Many accounts were opened from this internet connection. Wait an hour, or try with another connection.", keep);
 
   let problem: string | null = null;
   try {
@@ -111,6 +115,17 @@ export async function signInAction(form: FormData) {
   });
   if (recentFailures >= MAX_FAILED_SIGN_INS) back("/sign-in", "error", `Too many failed attempts. Wait ${LOCK_MINUTES} minutes and try again.`, keep);
 
+  // The same limits again, counted before the password is looked at, and one for the whole internet connection:
+  // it stops a program that tries a common password on many accounts. A device the account was used on before
+  // is not held up by what others on its connection do.
+  const now = new Date(), owner = email ? await prisma.user.findUnique({ where: { email }, select: { id: true } }) : null;
+  const from = owner && (await knownDevice(owner.id)) ? null : addressOf(await headers());
+  const [forAccount, fromHere] = await Promise.all([takeTry(WRONG_FOR_ACCOUNT, lockKey, now), takeTry(WRONG_FROM_HERE, from, now)]);
+  if (fromHere.first) await audit({ actor: null, action: "auth.many_wrong", summary: `More than ${WRONG_FROM_HERE.most} wrong passwords came from one internet connection within ${WRONG_FROM_HERE.minutes} minutes. New devices on it have to wait before signing in.` });
+  if (!fromHere.ok) back("/sign-in", "error", `Too many wrong passwords from this internet connection. Wait ${WRONG_FROM_HERE.minutes} minutes, or try with another connection.`, keep);
+  if (!forAccount.ok) back("/sign-in", "error", `Too many failed attempts. Wait ${LOCK_MINUTES} minutes and try again.`, keep);
+  const noGuess = () => Promise.all([giveBack(WRONG_FOR_ACCOUNT, lockKey, now), giveBack(WRONG_FROM_HERE, from, now)]);
+
   let problem: string | null = null, signedIn = "";
   try {
     if (!email) throw new Error("No account with that phone number.");
@@ -118,9 +133,11 @@ export async function signInAction(form: FormData) {
   } catch (e) {
     const suspended = e instanceof APIError && e.status === "FORBIDDEN";
     problem = suspended ? e.message : login.includes("@") ? "That email or password is not correct." : "That phone number or password is not correct.";
-    if (!suspended) await audit({ actor: null, action: "auth.sign_in_failed", summary: `Failed sign-in for ${tried}`, entityType: "email", entityId: lockKey });
+    if (suspended) await noGuess();
+    else await audit({ actor: null, action: "auth.sign_in_failed", summary: `Failed sign-in for ${tried}`, entityType: "email", entityId: lockKey });
   }
   if (problem) back("/sign-in", "error", problem, keep);
+  await noGuess();
   // The sign-in counts only once the code is entered: see getCurrentUser.
   if (await prisma.user.count({ where: { id: signedIn, twoStepAt: { not: null } } })) redirect(`/sign-in/code${next ? `?next=${encodeURIComponent(next)}` : ""}`);
   await rememberDevice(signedIn);

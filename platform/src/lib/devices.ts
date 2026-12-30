@@ -10,6 +10,11 @@ import { notify } from "@/lib/notify";
 const COOKIE = "time_devices", KEEP = 12, YEAR = 365 * 24 * 60 * 60;
 const codeFor = (userId: string) => createHmac("sha256", process.env.BETTER_AUTH_SECRET ?? "").update(`device:${userId}`).digest("hex").slice(0, 24);
 
+// Whether this account was used on this phone or computer before.
+export async function knownDevice(userId: string) {
+  return ((await cookies()).get(COOKIE)?.value ?? "").split(".").includes(codeFor(userId));
+}
+
 // Called straight after someone signs in or opens an account.
 export async function rememberDevice(userId: string, { tell = true } = {}) {
   const jar = await cookies();
