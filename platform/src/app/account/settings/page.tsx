@@ -19,7 +19,7 @@ export const metadata = { title: "Your account" };
 
 export default async function AccountSettings({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireUser();
-  const me = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { bio: true, county: true, showActive: true, pushMessages: true, pushNotices: true, classReminders: true, classAlarm: true } });
+  const me = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { bio: true, county: true, showActive: true, pushMessages: true, pushNotices: true, classReminders: true, classAlarm: true, twoStepAt: true } });
   return (
     <div className="stack lg" style={{ maxWidth: 560 }}>
       <div className="stack">
@@ -100,6 +100,14 @@ export default async function AccountSettings({ searchParams }: { searchParams: 
       </section>
 
       <Devices userId={user.id} />
+
+      {(user.role !== "STUDENT" || me.twoStepAt) && (
+        <section className="card stack" aria-labelledby="two-h">
+          <div className="row between"><h2 id="two-h">Second step at sign-in</h2><span className={`pill ${me.twoStepAt ? "ok" : "plain"}`}>{me.twoStepAt ? "On" : "Off"}</span></div>
+          <p className="small muted">A code from an app on your phone, after your password. It protects students&apos; marks, fees and records if someone learns your password.</p>
+          <div><Link className="btn ghost" href="/account/two-step">{me.twoStepAt ? "Manage" : "Set it up"}</Link></div>
+        </section>
+      )}
 
       <section className="card stack" aria-labelledby="password-h">
         <h2 id="password-h">Change your password</h2>

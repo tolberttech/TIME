@@ -121,6 +121,8 @@ export async function signInAction(form: FormData) {
     if (!suspended) await audit({ actor: null, action: "auth.sign_in_failed", summary: `Failed sign-in for ${tried}`, entityType: "email", entityId: lockKey });
   }
   if (problem) back("/sign-in", "error", problem, keep);
+  // The sign-in counts only once the code is entered: see getCurrentUser.
+  if (await prisma.user.count({ where: { id: signedIn, twoStepAt: { not: null } } })) redirect(`/sign-in/code${next ? `?next=${encodeURIComponent(next)}` : ""}`);
   await rememberDevice(signedIn);
   redirect(next ?? "/dashboard");
 }

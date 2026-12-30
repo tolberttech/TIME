@@ -37,7 +37,9 @@ export async function changePasswordAction(form: FormData) {
 
   let problem: string | null = null;
   try {
-    await auth.api.changePassword({ body: { currentPassword: parsed.data.current, newPassword: parsed.data.next, revokeOtherSessions: true }, headers: await headers() });
+    const changed = await auth.api.changePassword({ body: { currentPassword: parsed.data.current, newPassword: parsed.data.next, revokeOtherSessions: true }, headers: await headers() });
+    // The new sign-in made here follows one that already had its code.
+    if (changed.token) await prisma.session.updateMany({ where: { token: changed.token, userId: user.id }, data: { codeAt: new Date() } });
   } catch (e) {
     const code = e instanceof APIError ? String((e.body as { code?: unknown } | undefined)?.code ?? "") : "";
     if (code === "INVALID_PASSWORD") {
