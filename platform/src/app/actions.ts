@@ -230,14 +230,22 @@ async function decideOne(user: CurrentUser, id: string, decision: "APPROVED" | "
   return { ok: true, verb };
 }
 
+// Back to the list as it was: the same class and the same search.
+function approvalsPage(form: FormData): string {
+  const q = new URLSearchParams();
+  for (const key of ["class", "q"]) { const v = form.get(`list-${key}`); if (typeof v === "string" && v) q.set(key, v.slice(0, 80)); }
+  return q.size ? `/admin/approvals?${q}` : "/admin/approvals";
+}
+
 export async function decideApprovalAction(form: FormData) {
   const user = await requireUser();
+  const here = approvalsPage(form);
   const parsed = decisionSchema.safeParse({ id: form.get("id"), decision: form.get("decision"), note: form.get("note") || undefined });
-  if (!parsed.success) back("/admin/approvals", "error", firstProblem(parsed.error));
+  if (!parsed.success) back(here, "error", firstProblem(parsed.error));
   const result = await decideOne(user, parsed.data.id, parsed.data.decision, parsed.data.note);
-  if (!result.ok) back("/admin/approvals", "error", result.problem);
+  if (!result.ok) back(here, "error", result.problem);
   revalidatePath("/admin");
-  back("/admin/approvals", "ok", `Request ${result.verb}.`);
+  back(here, "ok", `Request ${result.verb}.`);
 }
 
 // Approves several requests at once (applications only; see BULK_APPROVAL_TYPES). Each is still
@@ -245,11 +253,12 @@ export async function decideApprovalAction(form: FormData) {
 // full) is reported and the others go ahead.
 export async function approveSelectedAction(form: FormData) {
   const user = await requireUser();
+  const here = approvalsPage(form);
   const ids = [...new Set((form.get("mode") === "all" ? form.getAll("allIds") : form.getAll("ids")).map(String).filter(Boolean))];
-  if (!ids.length) back("/admin/approvals", "error", "Tick the applications to approve first.");
-  if (ids.length > BULK_APPROVAL_LIMIT) back("/admin/approvals", "error", `Approve at most ${BULK_APPROVAL_LIMIT} at a time.`);
+  if (!ids.length) back(here, "error", "Tick the applications to approve first.");
+  if (ids.length > BULK_APPROVAL_LIMIT) back(here, "error", `Approve at most ${BULK_APPROVAL_LIMIT} at a time.`);
   const requests = await prisma.approvalRequest.findMany({ where: { id: { in: ids } }, select: { id: true, type: true } });
-  if (requests.some((r) => !(BULK_APPROVAL_TYPES as readonly string[]).includes(r.type))) back("/admin/approvals", "error", "Only applications can be approved together. Decide other requests one at a time.");
+  if (requests.some((r) => !(BULK_APPROVAL_TYPES as readonly string[]).includes(r.type))) back(here, "error", "Only applications can be approved together. Decide other requests one at a time.");
 
   let approved = 0;
   const problems: string[] = [];
@@ -260,9 +269,9 @@ export async function approveSelectedAction(form: FormData) {
   }
   revalidatePath("/admin");
   const done = `${approved} ${approved === 1 ? "application was" : "applications were"} approved.`;
-  if (!problems.length) back("/admin/approvals", "ok", done);
+  if (!problems.length) back(here, "ok", done);
   const reasons = [...new Set(problems)].join(" ");
-  back("/admin/approvals", approved ? "ok" : "error", `${done} ${problems.length} could not be: ${reasons}`);
+  back(here, approved ? "ok" : "error", `${done} ${problems.length} could not be: ${reasons}`);
 }
 
 // Where a person goes to see the outcome of each kind of request.
