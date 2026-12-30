@@ -1,7 +1,7 @@
 // The TIME Community: one chat room for every student and staff member across all of TIME's schools.
 // The TIME office posts announcements there; everyone is notified of those.
 import { after } from "next/server";
-import { chatInclude, toChatItem, type ChatItem } from "@/lib/chat-items";
+import { chatInclude, pageOf, ROOM_PAGE, toChatItem, type ChatItem, type ChatPage } from "@/lib/chat-items";
 import { prisma } from "@/lib/db";
 import { isStaff } from "@/lib/message-rules";
 import { blockedBy } from "@/lib/people";
@@ -31,19 +31,26 @@ export async function setCommunityLocked(locked: boolean) {
 
 const badge = (a: { role: string }) => (a.role === "STUDENT" ? "" : ROLE_LABEL[a.role as Role] ?? "");
 
-// The latest messages, oldest first; or, with since, every message added or changed after that moment.
-export async function communityItems(viewerId: string, since?: Date): Promise<ChatItem[]> {
+const shown = (rows: Parameters<typeof toChatItem>[0][], blocked: Set<string>) => rows.filter((m) => !m.authorId || !blocked.has(m.authorId)).map((m) => toChatItem(m, badge));
+
+// Every message added or changed after a moment, oldest first.
+export async function communityItems(viewerId: string, since: Date): Promise<ChatItem[]> {
   const [rows, blocked] = await Promise.all([
-    prisma.communityMessage.findMany({
-      where: since ? { updatedAt: { gt: since } } : {},
-      orderBy: { createdAt: since ? "asc" : "desc" },
-      take: since ? 200 : 150,
-      include: chatInclude,
-    }),
+    prisma.communityMessage.findMany({ where: { updatedAt: { gt: since } }, orderBy: { createdAt: "asc" }, take: 200, include: chatInclude }),
     blockedBy(viewerId),
   ]);
-  const ordered = since ? rows : rows.reverse();
-  return ordered.filter((m) => !m.authorId || !blocked.has(m.authorId)).map((m) => toChatItem(m, badge));
+  return shown(rows, blocked);
+}
+
+// The latest messages, or those before one of them, oldest first.
+export async function communityPage(viewerId: string, before?: string): Promise<ChatPage> {
+  const [found, pin, blocked] = await Promise.all([
+    prisma.communityMessage.findMany({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: ROOM_PAGE + 1, ...(before ? { cursor: { id: before }, skip: 1 } : {}), include: chatInclude }),
+    before ? null : prisma.communityMessage.findFirst({ where: { hiddenAt: null, pinnedAt: { not: null } }, orderBy: { pinnedAt: "desc" }, include: chatInclude }),
+    blockedBy(viewerId),
+  ]);
+  const { rows, older } = pageOf(found, ROOM_PAGE);
+  return { messages: shown(rows, blocked), older, pinned: pin ? shown([pin], blocked)[0] ?? null : null };
 }
 
 // The latest announcements, newest first, for the side of the Community page and the home page.

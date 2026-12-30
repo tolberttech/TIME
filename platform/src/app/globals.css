@@ -1443,3 +1443,9 @@ mark { background: #ffe9a8; color: inherit; border-radius: 3px; padding: 0 2px; 
 .again button { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--olive-soft); color: var(--olive-darker); font: inherit; font-size: .92rem; text-align: left; cursor: pointer; }
 .again button:hover { border-color: currentColor; }
 .again svg { flex: none; }
+/* Earlier messages in a chat, and the way back down to a new one. */
+.older { align-self: center; text-align: center; padding: 4px 0 8px; }
+.older .btn { background: #fff; }
+.older p { margin-top: 6px; background: #fff; border-radius: 10px; padding: 4px 10px; }
+.thread-new { position: relative; height: 0; text-align: center; z-index: 2; }
+.thread-new button { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); padding: 10px 16px; border: 0; border-radius: 999px; background: var(--olive-deep); color: #fff; font: 700 .85rem/1 var(--font-body), sans-serif; box-shadow: var(--shadow-2); cursor: pointer; }
