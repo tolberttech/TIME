@@ -11,6 +11,8 @@ import { assertStillEligible, issueCertificate } from "@/lib/certificate-data";
 import { auth } from "@/lib/auth";
 import { classStudentIds, notify } from "@/lib/notify";
 import { MIN_PASSWORD } from "@/lib/auth-core";
+import { rememberDevice } from "@/lib/devices";
+import { passwordProblem } from "@/lib/password-rules";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { enrolStudent } from "@/lib/enrol";
@@ -49,9 +51,13 @@ export async function signUpAction(form: FormData) {
     back("/sign-up", "error", "An account with that phone number already exists. Sign in instead.", keep);
   }
 
+  const easy = passwordProblem(password, { name, email, phone });
+  if (easy) back("/sign-up", "error", easy, keep);
+
   let problem: string | null = null;
   try {
-    await auth.api.signUpEmail({ body: { name, email: email ?? phoneOnlyEmail(phoneKey!), password, phone: phoneKey ? formatPhone(phoneKey) : undefined } });
+    const made = await auth.api.signUpEmail({ body: { name, email: email ?? phoneOnlyEmail(phoneKey!), password, phone: phoneKey ? formatPhone(phoneKey) : undefined }, headers: await headers() });
+    await rememberDevice(made.user.id, { tell: false });
   } catch (e) {
     problem = e instanceof APIError && e.status === "UNPROCESSABLE_ENTITY"
       ? (email ? "An account with that email already exists. Sign in instead." : "An account with that phone number already exists. Sign in instead.")
@@ -105,16 +111,17 @@ export async function signInAction(form: FormData) {
   });
   if (recentFailures >= MAX_FAILED_SIGN_INS) back("/sign-in", "error", `Too many failed attempts. Wait ${LOCK_MINUTES} minutes and try again.`, keep);
 
-  let problem: string | null = null;
+  let problem: string | null = null, signedIn = "";
   try {
     if (!email) throw new Error("No account with that phone number.");
-    await auth.api.signInEmail({ body: { email, password } });
+    signedIn = (await auth.api.signInEmail({ body: { email, password }, headers: await headers() })).user.id;
   } catch (e) {
     const suspended = e instanceof APIError && e.status === "FORBIDDEN";
     problem = suspended ? e.message : login.includes("@") ? "That email or password is not correct." : "That phone number or password is not correct.";
     if (!suspended) await audit({ actor: null, action: "auth.sign_in_failed", summary: `Failed sign-in for ${tried}`, entityType: "email", entityId: lockKey });
   }
   if (problem) back("/sign-in", "error", problem, keep);
+  await rememberDevice(signedIn);
   redirect(next ?? "/dashboard");
 }
 

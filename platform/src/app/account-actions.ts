@@ -7,9 +7,10 @@ import { back, firstProblem } from "@/lib/action-helpers";
 import { auth } from "@/lib/auth";
 import { MIN_PASSWORD } from "@/lib/auth-core";
 import { audit } from "@/lib/audit";
+import { passwordProblem } from "@/lib/password-rules";
 import { prisma } from "@/lib/db";
 import { formatPhone, isPhoneOnlyEmail, normalisePhone } from "@/lib/phone";
-import { requireUser } from "@/lib/session";
+import { currentSessionId, requireUser } from "@/lib/session";
 
 const PAGE = "/account/settings";
 const MAX_WRONG = 5;
@@ -26,6 +27,9 @@ export async function changePasswordAction(form: FormData) {
   const user = await requireUser();
   const parsed = passwordSchema.safeParse({ current: form.get("current") ?? "", next: form.get("next") ?? "", repeat: form.get("repeat") ?? "" });
   if (!parsed.success) back(PAGE, "error", firstProblem(parsed.error));
+
+  const easy = passwordProblem(parsed.data.next, user);
+  if (easy) back(PAGE, "error", easy);
 
   // Someone using an unattended, signed-in phone must not be able to guess the current password.
   const wrong = await prisma.auditLog.count({ where: { action: "auth.password_change_failed", actorId: user.id, createdAt: { gte: new Date(Date.now() - LOCK_MINUTES * 60_000) } } });
@@ -48,6 +52,16 @@ export async function changePasswordAction(form: FormData) {
   if (problem) back(PAGE, "error", problem);
   await audit({ actor: user, action: "auth.password_changed", summary: `${user.name} changed their password`, entityType: "user", entityId: user.id });
   back(PAGE, "ok", "Your password has been changed. You were signed out on every other device.");
+}
+
+// Signs out one other device, or every other one. The one in use stays signed in.
+export async function signOutDevicesAction(form: FormData) {
+  const user = await requireUser();
+  const here = await currentSessionId();
+  const id = String(form.get("session") ?? "");
+  const gone = await prisma.session.deleteMany({ where: { userId: user.id, id: { ...(id ? { equals: id } : {}), not: here ?? "" } } });
+  if (gone.count) await audit({ actor: user, action: "auth.devices_signed_out", summary: `${user.name} signed out ${gone.count} other ${gone.count === 1 ? "device" : "devices"}`, entityType: "user", entityId: user.id });
+  back(PAGE, "ok", gone.count ? `${gone.count === 1 ? "That device has" : `${gone.count} devices have`} been signed out.` : "That device was already signed out.");
 }
 
 // A person updates the phone number TIME can reach them on, which is also a way to sign in.

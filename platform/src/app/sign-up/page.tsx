@@ -29,7 +29,7 @@ export default async function SignUp({ searchParams }: { searchParams: Promise<R
         <p className="small">Give your email address, your phone number, or both. You can sign in with either.</p>
         <div className="field"><label htmlFor="email">Email address</label><input id="email" name="email" type="email" autoComplete="email" defaultValue={keep("email")} /></div>
         <div className="field"><label htmlFor="phone">Phone number</label><input id="phone" name="phone" type="tel" autoComplete="tel" maxLength={30} placeholder="0777 123 456" defaultValue={keep("phone")} aria-describedby="phone-hint" /><span className="hint" id="phone-hint">Without an email, a forgotten password is reset by the TIME office, not by email.</span></div>
-        <PasswordField autoComplete="new-password" required minLength={MIN_PASSWORD} maxLength={128} hint={`At least ${MIN_PASSWORD} characters.`} />
+        <PasswordField autoComplete="new-password" required minLength={MIN_PASSWORD} maxLength={128} hint={`At least ${MIN_PASSWORD} characters. A short sentence only you know works well.`} />
         <button className="btn lg" type="submit">Create account</button>
       </form>
       <p className="small muted">Already registered? <Link href={next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"}>Sign in</Link>.</p>

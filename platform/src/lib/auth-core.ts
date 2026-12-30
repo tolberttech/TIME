@@ -36,6 +36,8 @@ export function createAuth(plugins: BetterAuthPlugin[] = []) {
             if (user?.status === "SUSPENDED") {
               throw new APIError("FORBIDDEN", { message: "This account is suspended. Contact the TIME office." });
             }
+            // The kind of phone or computer is kept, for "Where you are signed in". Its internet address is not.
+            return { data: { ...session, ipAddress: null } };
           },
           after: async (session) => {
             const user = await prisma.user.findUnique({ where: { id: session.userId } });
