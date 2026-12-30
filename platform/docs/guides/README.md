@@ -17,6 +17,8 @@ Before the platform opens to students, follow the [going-live checklist](../GOIN
 
 - **Sign in** with your email address or your phone number, and your password. A phone number can be written any way (`0777 123 456`, `+231 777 123 456`). After 5 wrong passwords, sign-in locks for 10 minutes.
 - **Your account:** choose your name at the top of any page to change your password or phone number. Changing your password signs you out on every other phone or computer.
+- **Where you are signed in:** **Your account** lists every phone and computer using your account. If you lost a phone or used someone else's, tap **Sign out** beside it. When your account is signed in on a new device you are told; if it was not you, sign that device out and change your password.
+- **A good password** is a short sentence only you know. Your name, your phone number and passwords such as 1234567890 are refused.
 - **Forgot your password?** Ask an administrator (or use **Help**). They set a new one; sign in with it, then change it under **Your account** to one only you know.
 - **Your name** is printed on certificates, so only the Registrar can correct it. Ask through **Help**.
 - **Notifications** in the menu shows what needs your attention. A red number means unread.

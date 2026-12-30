@@ -1,4 +1,5 @@
 // Starts the built app against a fresh test database and gives each test a browser.
+import { createHmac } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { after, before } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -83,7 +84,14 @@ export async function signUp(page, { name, email, password }, { send = true } = 
   else await page.click("form.form button[type=submit]");
 }
 
-export async function signIn(page, { email, password }) {
+// The device is one the person used before, so signing in again and again tells them nothing new.
+async function knownDevice(page, login) {
+  const [u] = await testDb(`SELECT id FROM "user" WHERE email = $1 OR right("phoneKey", 9) = right(regexp_replace($1, '\\D', '', 'g'), 9) LIMIT 1`, [login.toLowerCase()]);
+  if (u) await page.context().addCookies([{ name: "time_devices", value: createHmac("sha256", env.BETTER_AUTH_SECRET).update(`device:${u.id}`).digest("hex").slice(0, 24), url: URL_BASE }]);
+}
+
+export async function signIn(page, { email, password }, { known = true } = {}) {
+  if (known) await knownDevice(page, email);
   await page.goto(`${URL_BASE}/sign-in`);
   await page.fill("#email", email);
   await page.fill("#password", password);

@@ -5,6 +5,7 @@ import { DELETION_KEEPS, DELETION_REASON_MAX, DELETION_REMOVES } from "@/lib/acc
 import { removePhotoAction, saveActiveStatusAction, saveClassRemindersAction, saveMessageAlertsAction, saveProfileAction } from "@/app/profile-actions";
 import { AlarmPermission } from "@/components/alarm-permission";
 import { REMINDER_CHOICES } from "@/lib/reminder-rules";
+import { Devices } from "@/components/devices";
 import { PhotoPicker } from "@/components/photo-picker";
 import { prisma } from "@/lib/db";
 import { BIO_MAX, COUNTY_MAX } from "@/lib/people-rules";
@@ -97,6 +98,8 @@ export default async function AccountSettings({ searchParams }: { searchParams: 
           <div><button className="btn ghost" type="submit">Save phone number</button></div>
         </form>
       </section>
+
+      <Devices userId={user.id} />
 
       <section className="card stack" aria-labelledby="password-h">
         <h2 id="password-h">Change your password</h2>

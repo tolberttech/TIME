@@ -7,6 +7,7 @@ import { back, firstProblem, UserProblem } from "@/lib/action-helpers";
 import { classLabel } from "@/lib/academics";
 import { auth } from "@/lib/auth";
 import { MIN_PASSWORD } from "@/lib/auth-core";
+import { passwordProblem } from "@/lib/password-rules";
 import { audit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { deleteUnusedEnrolment, enrolStudent } from "@/lib/enrol";
@@ -364,6 +365,9 @@ export async function resetPasswordAction(form: FormData) {
   const target = await prisma.user.findUnique({ where: { id: userId } });
   if (!target) back("/admin/users", "error", "That account no longer exists.");
   if (target.id === user.id) back("/admin/users", "error", "Change your own password under Your account.");
+
+  const easy = passwordProblem(parsed.data.password, target);
+  if (easy) back(returnTo, "error", easy);
 
   const ctx = await auth.$context;
   await ctx.internalAdapter.updatePassword(userId, await ctx.password.hash(parsed.data.password));

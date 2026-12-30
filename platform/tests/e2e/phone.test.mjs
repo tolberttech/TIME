@@ -4,7 +4,7 @@ import { ADMIN, DESK, URL_BASE, as, person, signIn, submit, useApp } from "./hel
 
 const ctx = useApp();
 const path = (page) => new URL(page.url()).pathname;
-const musu = { name: "Musu Kamara", phone: "0777 555 111", password: "musu-password-1" };
+const musu = { name: "Musu Kamara", phone: "0777 555 111", password: "she-sells-dry-fish" };
 const ama = { name: "Ama Kollie", email: "ama@example.test", password: "student-password-1" };
 
 async function signUpWith(page, { name, email = "", phone = "", password }) {
